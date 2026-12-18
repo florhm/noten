@@ -2,7 +2,7 @@ import { useState } from 'react';
 import type { Dispatch, ReactNode, SetStateAction } from 'react';
 import { useToast } from '../components/Toast';
 import { Card, PunkteChip, StatusBadge } from '../components/ui';
-import { AbiSkala, Fortschritt, PunkteGross } from '../components/visuals';
+import { AbiSkala, Fortschritt, PunkteGross, stufe } from '../components/visuals';
 import {
   aktiveFaecher,
   berechneAbi,
@@ -120,16 +120,27 @@ export function Uebersicht({
             {abi.noteRoh !== null && <span className="hero-exakt">genau {formatExakt(Math.max(1, abi.noteRoh), 3)}</span>}
           </div>
           <AbiSkala note={abi.note} hell />
-          <div className="hero-sub">
-            {abi.note === null ? (
-              'Sobald du Noten einträgst, erscheint hier deine Prognose.'
-            ) : (
-              <>
-                {formatPunkte(abi.E)} von {abi.M} Punkten
-                {abi.M > 0 && <> · Ø {formatExakt((abi.E / abi.M) * 15)} Punkte</>}
-              </>
-            )}
-          </div>
+          {abi.note === null ? (
+            <div className="hero-sub">Sobald du Noten einträgst, erscheint hier deine Prognose.</div>
+          ) : (
+            <div className="hero-minis">
+              <div>
+                <small>Punkte</small>
+                <strong>{formatPunkte(abi.E)}</strong>
+                <span>von {abi.M}</span>
+              </div>
+              <div>
+                <small>Punkteschnitt</small>
+                <strong>{abi.M > 0 ? formatExakt((abi.E / abi.M) * 15) : '–'}</strong>
+                <span>von 15</span>
+              </div>
+              <div>
+                <small>Höchstwert</small>
+                <strong>{abi.MGesamt}</strong>
+                <span>Punkte möglich</span>
+              </div>
+            </div>
+          )}
           <a className="btn btn-hell" href="#/abitur">
             Details & Zielrechner →
           </a>
@@ -215,7 +226,7 @@ export function Uebersicht({
               const zs = zielStand(f);
               const zt = zs && zielText(zs);
               return (
-                <a key={f.id} className="fach-kachel" href={`#/fach/${f.id}`}>
+                <a key={f.id} className={`fach-kachel ${ge.punkte === null ? 'stufe-leer' : `stufe-${stufe(ge.punkte)}`}`} href={`#/fach/${f.id}`}>
                   <div className="fach-kachel-kopf">
                     <div>
                       <h3>{f.name}</h3>
