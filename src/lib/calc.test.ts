@@ -6,6 +6,8 @@ import {
   berechneEinbringung,
   bestehensChecks,
   fachZiel,
+  formatExakt,
+  punkteZuNoteDezimal,
   gesamtergebnis,
   halbjahrAusNoten,
   minPunktsummeFuerNote,
@@ -323,5 +325,19 @@ describe('Gesetzesregeln FOBOSO', () => {
   it('es gibt keine Prüfung „Note höchstens 4,0“ mehr', () => {
     const c = bestehensChecks(daten([fachMit('X', 10, 10)]));
     expect(c.some((x) => x.titel.includes('4,0'))).toBe(false);
+  });
+});
+
+describe('Kommazahlen', () => {
+  it('Punkte → Note als Kommazahl: (17 − P) / 3, begrenzt auf 1 bis 6', () => {
+    expect(punkteZuNoteDezimal(11)).toBe(2);
+    expect(punkteZuNoteDezimal(10.5)).toBeCloseTo(2.1667, 3);
+    expect(punkteZuNoteDezimal(15)).toBe(1);
+    expect(punkteZuNoteDezimal(0)).toBeCloseTo(5.6667, 3);
+  });
+  it('formatiert mit fester Stellenzahl', () => {
+    expect(formatExakt(10.5)).toBe('10,50');
+    expect(formatExakt(2.1149, 3)).toBe('2,115');
+    expect(formatExakt(null)).toBe('–');
   });
 });

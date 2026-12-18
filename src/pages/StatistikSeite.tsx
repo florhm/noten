@@ -3,7 +3,7 @@ import { GruppierteBalken, VerlaufLinie } from '../components/charts';
 import type { VerlaufPunkt } from '../components/charts';
 import { Card } from '../components/ui';
 import { Hantel, Saeulen, XYLinie } from '../components/visuals';
-import { aktiveFaecher, formatPunkte, gesamtergebnis, halbjahrErgebnis, punkteZuNote } from '../lib/calc';
+import { aktiveFaecher, formatExakt, gesamtergebnis, halbjahrErgebnis, punkteZuNote, punkteZuNoteDezimal } from '../lib/calc';
 import { alleNoten, kennzahlen, monatsSchnitt, saVsKlein, trends, verteilung } from '../lib/stats';
 import type { AppDaten } from '../lib/types';
 import { HALBJAHR_LABEL } from '../lib/types';
@@ -82,19 +82,19 @@ export function StatistikSeite({ daten }: { daten: AppDaten; navigate: (p: strin
       <div className="stat-grid">
         <div className="stat">
           <div className="stat-label">Ø aller Noten</div>
-          <div className="stat-wert">{formatPunkte(k.mittel, 1)}</div>
+          <div className="stat-wert">{formatExakt(k.mittel)}</div>
           <div className="stat-sub muted">
-            Note {k.mittel !== null ? punkteZuNote(k.mittel) : '–'} · {k.n} Noten
+            Note {k.mittel !== null ? `${punkteZuNote(k.mittel)} ≈ ${formatExakt(punkteZuNoteDezimal(k.mittel))}` : '–'} · {k.n} Noten
           </div>
         </div>
         <div className="stat">
           <div className="stat-label">Median</div>
-          <div className="stat-wert">{formatPunkte(k.median, 1)}</div>
+          <div className="stat-wert">{formatExakt(k.median)}</div>
           <div className="stat-sub muted">die Hälfte deiner Noten liegt darüber</div>
         </div>
         <div className="stat">
           <div className="stat-label">Schwankung</div>
-          <div className="stat-wert">±{formatPunkte(k.streuung, 1)}</div>
+          <div className="stat-wert">±{formatExakt(k.streuung)}</div>
           <div className="stat-sub muted">
             {k.streuung === null ? '' : k.streuung < 2 ? 'sehr konstant' : k.streuung < 3.5 ? 'normal' : 'starke Schwankungen'}
           </div>
@@ -102,26 +102,26 @@ export function StatistikSeite({ daten }: { daten: AppDaten; navigate: (p: strin
         <div className="stat">
           <div className="stat-label">Schulaufgaben vs. kleine LN</div>
           <div className="stat-wert stat-vergleich">
-            {formatPunkte(sk.sa, 1)} <span className="muted">/</span> {formatPunkte(sk.klein, 1)}
+            {formatExakt(sk.sa)} <span className="muted">/</span> {formatExakt(sk.klein)}
           </div>
           <div className="stat-sub muted">
             {sk.sa !== null && sk.klein !== null
               ? sk.sa >= sk.klein
                 ? 'in Schulaufgaben stärker'
-                : `in Schulaufgaben ${formatPunkte(sk.klein - sk.sa, 1)} P schwächer`
+                : `in Schulaufgaben ${formatExakt(sk.klein - sk.sa)} P schwächer`
               : 'Ø Punkte'}
           </div>
         </div>
         <div className="stat">
           <div className="stat-label">Bestes Fach</div>
           <div className="stat-wert stat-text">{mitSchnitt[0]?.f.name ?? '–'}</div>
-          <div className="stat-sub muted">{mitSchnitt[0] ? `${formatPunkte(mitSchnitt[0].g, 1)} Punkte` : ''}</div>
+          <div className="stat-sub muted">{mitSchnitt[0] ? `${formatExakt(mitSchnitt[0].g)} Punkte` : ''}</div>
         </div>
         <div className="stat">
           <div className="stat-label">Schwächstes Fach</div>
           <div className="stat-wert stat-text">{mitSchnitt.length > 1 ? mitSchnitt[mitSchnitt.length - 1].f.name : '–'}</div>
           <div className="stat-sub muted">
-            {mitSchnitt.length > 1 ? `${formatPunkte(mitSchnitt[mitSchnitt.length - 1].g, 1)} Punkte` : ''}
+            {mitSchnitt.length > 1 ? `${formatExakt(mitSchnitt[mitSchnitt.length - 1].g)} Punkte` : ''}
           </div>
         </div>
         <div className="stat">
@@ -237,7 +237,7 @@ export function StatistikSeite({ daten }: { daten: AppDaten; navigate: (p: strin
                 {monate.map((m) => (
                   <tr key={m.monat}>
                     <td>{monatLabel(m.monat)}</td>
-                    <td className="num">{formatPunkte(m.schnitt, 1)}</td>
+                    <td className="num">{formatExakt(m.schnitt)}</td>
                     <td className="num">{m.anzahl}</td>
                   </tr>
                 ))}
@@ -252,7 +252,7 @@ export function StatistikSeite({ daten }: { daten: AppDaten; navigate: (p: strin
                 tip: (
                   <>
                     <strong>{monatLabel(m.monat)}</strong>
-                    <br />Ø {formatPunkte(m.schnitt, 1)} Punkte · {m.anzahl} {m.anzahl === 1 ? 'Note' : 'Noten'}
+                    <br />Ø {formatExakt(m.schnitt)} Punkte · {m.anzahl} {m.anzahl === 1 ? 'Note' : 'Noten'}
                   </>
                 ),
               }))}
@@ -263,7 +263,7 @@ export function StatistikSeite({ daten }: { daten: AppDaten; navigate: (p: strin
               xTicks={monate.map((_, i) => i).filter((i) => monate.length <= 8 || i % Math.ceil(monate.length / 8) === 0)}
               formatX={(i) => monatLabel(monate[i].monat)}
               yTicks={[0, 5, 10, 15]}
-              referenzen={k.mittel !== null ? [{ y: k.mittel, label: `Ø ${formatPunkte(k.mittel, 1)}` }] : []}
+              referenzen={k.mittel !== null ? [{ y: k.mittel, label: `Ø ${formatExakt(k.mittel)}` }] : []}
             />
           )}
           <p className="muted klein-text">Durchschnitt aller Noten, die in einem Monat geschrieben wurden.</p>

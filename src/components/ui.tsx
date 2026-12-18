@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
-import { punkteZuNote } from '../lib/calc';
+import { punkteZuNote, formatExakt, punkteZuNoteDezimal } from '../lib/calc';
 import type { PruefStatus } from '../lib/calc';
 
 const PUNKTE = Array.from({ length: 16 }, (_, i) => 15 - i);
@@ -81,7 +81,7 @@ export function PunkteChip({
   return (
     <span
       className={`chip chip-${stufe} ${gestrichen ? 'chip-gestrichen' : ''} ${prognose ? 'chip-prognose' : ''}`}
-      title={title ?? `${punkte} Punkte (Note ${punkteZuNote(punkte)})${gestrichen ? ', gestrichen' : ''}${prognose ? ', erwartet' : ''}`}
+      title={title ?? `${punkte} Punkte (Note ${punkteZuNote(punkte)} ≈ ${formatExakt(punkteZuNoteDezimal(punkte))})${gestrichen ? ', gestrichen' : ''}${prognose ? ', erwartet' : ''}`}
     >
       {punkte}
     </span>

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { ReactNode } from 'react';
-import { formatNote, formatPunkte, punkteZuNote } from '../lib/calc';
+import { formatNote, formatPunkte, punkteZuNote, formatExakt } from '../lib/calc';
 import { useBreite } from './charts';
 
 export function stufe(p: number): 'gut' | 'mittel' | 'knapp' | 'schlecht' {
@@ -368,10 +368,11 @@ export function Hantel({ zeilen, labelA, labelB }: { zeilen: HantelZeile[]; labe
 
 /* ------------------------------------------------------------------ */
 /** Kompakte Punktzahl mit Note darunter */
-export function PunkteGross({ punkte, unter }: { punkte: number | null; unter?: string }) {
+export function PunkteGross({ punkte, unter, exakt }: { punkte: number | null; unter?: string; exakt?: number | null }) {
   return (
     <div className={`punkte-gross ${punkte === null ? '' : `chip-${stufe(punkte)}`}`}>
       <span>{punkte ?? '–'}</span>
+      {exakt !== null && exakt !== undefined && <em title="ungerundet">{formatExakt(exakt)}</em>}
       <small>{unter ?? (punkte === null ? 'offen' : `Note ${punkteZuNote(punkte)}`)}</small>
     </div>
   );

@@ -44,6 +44,20 @@ export function formatNote(x: number | null | undefined): string {
   return x.toLocaleString('de-DE', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 }
 
+/** Kommazahl mit fester Stellenzahl, z. B. 10,50 */
+export function formatExakt(x: number | null | undefined, stellen = 2): string {
+  if (x === null || x === undefined || Number.isNaN(x)) return '–';
+  return x.toLocaleString('de-DE', { minimumFractionDigits: stellen, maximumFractionDigits: stellen });
+}
+
+/**
+ * Punkte → Note als Kommazahl nach der üblichen Umrechnung Note = (17 − Punkte) / 3,
+ * begrenzt auf 1,0 bis 6,0 (z. B. 11 P → 2,00; 10,5 P → 2,17). Nur zur Orientierung.
+ */
+export function punkteZuNoteDezimal(p: number): number {
+  return Math.min(6, Math.max(1, (17 - p) / 3));
+}
+
 /** Punkte → klassische Note (1 bis 6) mit Tendenz, z. B. 11 → "2" (§ 19 Abs. 1) */
 export function punkteZuNote(p: number): string {
   const r = rundePunkte(p);

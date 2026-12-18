@@ -1607,3 +1607,9 @@ rect:focus-visible {
 .feld-check { align-self: end; padding-bottom: 10px; }
 .typ-wahl { display: flex; flex-wrap: wrap; gap: 6px; }
 .typ-wahl button { flex: 1 1 auto; }
+
+/* v4: Kommazahlen */
+.hero-exakt { display: inline-block; margin-left: 12px; font-size: 1rem; font-weight: 600; opacity: 0.85; vertical-align: middle; font-variant-numeric: tabular-nums; }
+.hero-genau { margin: 2px 0 6px; font-size: 0.95rem; font-variant-numeric: tabular-nums; }
+.punkte-gross em { display: block; font-style: normal; font-size: 0.72rem; font-weight: 600; opacity: 0.8; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.fach-kachel-werte .roh { display: block; font-size: 0.72rem; color: var(--text-muted, inherit); opacity: 0.85; margin-top: 2px; font-variant-numeric: tabular-nums; }

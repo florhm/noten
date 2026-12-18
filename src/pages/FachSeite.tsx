@@ -8,7 +8,9 @@ import {
   berechneAbi,
   fachZiel,
   gestrichenProFach,
+  formatExakt,
   formatPunkte,
+  punkteZuNoteDezimal,
   gesamtergebnis,
   halbjahrErgebnis,
   pruefungsErgebnis,
@@ -137,15 +139,20 @@ export function FachSeite({ daten, fach, update, navigate, hj }: Props) {
             {ergebnis.punkte ?? '–'}
             {ergebnis.punkte !== null && <span className="hero-einheit"> Punkte · Note {punkteZuNote(ergebnis.punkte)}</span>}
           </div>
+          {ergebnis.roh !== null && !ergebnis.fest && (
+            <div className="hero-genau">
+              genau <strong>{formatExakt(ergebnis.roh)} Punkte</strong> · Note ≈ <strong>{formatExakt(punkteZuNoteDezimal(ergebnis.roh))}</strong>
+            </div>
+          )}
           <div className="hero-sub">
             {ergebnis.fest ? (
-              <>Offiziell festgesetzt{ergebnis.roh !== null && <> (berechnet wären {formatPunkte(ergebnis.roh)})</>}</>
+              <>Offiziell festgesetzt{ergebnis.roh !== null && <> (berechnet wären {formatExakt(ergebnis.roh)})</>}</>
             ) : ergebnis.roh === null ? (
               'Noch keine Noten in diesem Halbjahr.'
             ) : (
               <>
                 {ergebnis.schulaufgaben.length > 0 && <>Schulaufgaben: {ergebnis.schulaufgaben.join(', ')} · </>}
-                Kleine LN Ø {formatPunkte(ergebnis.kleinSchnitt)} → exakt {formatPunkte(ergebnis.roh, 3)}
+                Ø Ex/Kurzarbeit/Mündlich {formatExakt(ergebnis.kleinSchnitt)}
               </>
             )}
           </div>
@@ -184,7 +191,7 @@ export function FachSeite({ daten, fach, update, navigate, hj }: Props) {
           />
           <p className="muted klein-text">
             Angaben in Prozent. Jede Schulaufgabe zählt so viel wie alle kleinen Leistungsnachweise zusammen (deren Schnitt:{' '}
-            {formatPunkte(ergebnis.kleinSchnitt)} Punkte).
+            {formatExakt(ergebnis.kleinSchnitt)} Punkte).
           </p>
           {fach.noten[hj].length > 1 && (
             <VerlaufLinie
@@ -348,13 +355,14 @@ export function FachSeite({ daten, fach, update, navigate, hj }: Props) {
           <p className="muted">
             Gesamtergebnis des Fachs = ({gestr?.size ? 'eingebrachtes Halbjahr' : '13/1 + 13/2'} + 2 × Prüfung) ÷ {gestr?.size ? 3 : 4} →{' '}
             <strong>{ge.punkte === null ? '–' : `${ge.punkte} Punkte`}</strong>
-            {ge.roh !== null && <> (exakt {formatPunkte(ge.roh)})</>}
+            {ge.roh !== null && <> (genau {formatExakt(ge.roh)} · Note ≈ {formatExakt(punkteZuNoteDezimal(ge.roh))})</>}
           </p>
         </Card>
       )}
       {!fach.pruefungsfach && (
         <p className="muted zentriert">
           Gesamtergebnis ({gestr?.size ? 'nur eingebrachtes Halbjahr' : 'Ø beider Halbjahre'}): <strong>{ge.punkte === null ? '–' : `${ge.punkte} Punkte`}</strong>
+          {ge.roh !== null && <> (genau {formatExakt(ge.roh)})</>}
         </p>
       )}
     </div>

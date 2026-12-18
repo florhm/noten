@@ -7,6 +7,7 @@ import {
   aktiveFaecher,
   berechneAbi,
   bestehensChecks,
+  formatExakt,
   formatNote,
   formatPunkte,
   gesamtergebnis,
@@ -114,7 +115,10 @@ export function Uebersicht({
             {!abi.vollstaendig && abi.note !== null && <span className="pille">Hochrechnung</span>}
             {abi.vollstaendig && abi.enthaeltPrognose && <span className="pille">mit erwarteten Prüfungen</span>}
           </div>
-          <div className="hero-wert">{formatNote(abi.note)}</div>
+          <div className="hero-wert">
+            {formatNote(abi.note)}
+            {abi.noteRoh !== null && <span className="hero-exakt">genau {formatExakt(Math.max(1, abi.noteRoh), 3)}</span>}
+          </div>
           <AbiSkala note={abi.note} hell />
           <div className="hero-sub">
             {abi.note === null ? (
@@ -122,7 +126,7 @@ export function Uebersicht({
             ) : (
               <>
                 {formatPunkte(abi.E)} von {abi.M} Punkten
-                {abi.noteRoh !== null && <> · exakt {abi.noteRoh.toLocaleString('de-DE', { maximumFractionDigits: 3 })}</>}
+                {abi.M > 0 && <> · Ø {formatExakt((abi.E / abi.M) * 15)} Punkte</>}
               </>
             )}
           </div>
@@ -204,7 +208,8 @@ export function Uebersicht({
             {faecher.map((f) => {
               const pw = pruefungsWert(f);
               const ge = gesamtergebnis(f, gestr.get(f.id));
-              const h = HALBJAHRE.map((hj) => halbjahrErgebnis(f, hj).punkte);
+              const hErg = HALBJAHRE.map((hj) => halbjahrErgebnis(f, hj));
+              const h = hErg.map((x) => x.punkte);
               const delta = h[0] !== null && h[1] !== null ? h[1] - h[0] : null;
               const n = f.noten.h1.length + f.noten.h2.length;
               const zs = zielStand(f);
@@ -232,13 +237,14 @@ export function Uebersicht({
                         </div>
                       )}
                     </div>
-                    <PunkteGross punkte={ge.punkte} unter={ge.punkte === null ? 'offen' : 'gesamt'} />
+                    <PunkteGross punkte={ge.punkte} exakt={ge.roh} unter={ge.punkte === null ? 'offen' : 'gesamt'} />
                   </div>
                   <div className="fach-kachel-werte">
                     {HALBJAHRE.map((hj, i) => (
                       <div key={hj}>
                         <span className="muted">{HALBJAHR_LABEL[hj]}</span>
                         <PunkteChip punkte={h[i]} gestrichen={gestrichen.has(`${f.id}:${hj}`)} />
+                        {hErg[i].roh !== null && !hErg[i].fest && <span className="roh">{formatExakt(hErg[i].roh)}</span>}
                       </div>
                     ))}
                     {f.pruefungsfach && (
@@ -289,7 +295,7 @@ export function Uebersicht({
                               <PunkteChip punkte={e.punkte} gestrichen={gestrichen.has(`${f.id}:${hj}`)} />
                               {e.roh !== null && !e.fest && (
                                 <span className="roh" title="ungerundet">
-                                  {formatPunkte(e.roh)}
+                                  {formatExakt(e.roh)}
                                 </span>
                               )}
                             </td>
