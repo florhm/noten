@@ -1,5 +1,8 @@
 import { useState } from 'react';
+import { VerlaufLinie } from '../components/charts';
 import { Card, PunkteChip, PunkteSelect, Zahlenfeld } from '../components/ui';
+import { ErgebnisStreifen, SegmentBalken } from '../components/visuals';
+import { anteile, fachSzenario } from '../lib/stats';
 import {
   fachZiel,
   formatPunkte,
@@ -43,6 +46,10 @@ export function FachSeite({ fach, update, navigate, hj }: Props) {
     });
 
   const [bearbeite, setBearbeite] = useState<Note | null>(null);
+  // Zähler, damit das Formular nach dem Speichern geleert wird
+  const [formularNr, setFormularNr] = useState(0);
+  const ant = anteile(fach.noten[hj]);
+  const anzahlSa = fach.noten[hj].filter((n) => n.art === 'schulaufgabe').length;
 
   return (
     <div className="stack">
@@ -101,6 +108,35 @@ export function FachSeite({ fach, update, navigate, hj }: Props) {
         <Zielrechner noten={fach.noten[hj]} />
       </div>
 
+      {fach.noten[hj].length > 0 && (
+        <Card titel="So setzt sich das Ergebnis zusammen">
+          <SegmentBalken
+            gesamt={0}
+            restLabel=""
+            segmente={[
+              ...Array.from({ length: anzahlSa }, (_, i) => ({
+                label: anzahlSa > 1 ? `${i + 1}. Schulaufgabe` : 'Schulaufgabe',
+                wert: ant.schulaufgaben / anzahlSa,
+                farbe: 'var(--series-1)',
+              })),
+              ...(ant.klein > 0 ? [{ label: 'Kleine Leistungsnachweise', wert: ant.klein, farbe: 'var(--series-2)' }] : []),
+            ].map((x) => ({ ...x, wert: Math.round(x.wert * 1000) / 10 }))}
+          />
+          <p className="muted klein-text">
+            Angaben in Prozent. Jede Schulaufgabe zählt so viel wie alle kleinen Leistungsnachweise zusammen (deren Schnitt:{' '}
+            {formatPunkte(ergebnis.kleinSchnitt)} Punkte).
+          </p>
+          {fach.noten[hj].length > 1 && (
+            <VerlaufLinie
+              punkte={[...fach.noten[hj]]
+                .sort((a, b) => (a.datum || '').localeCompare(b.datum || ''))
+                .map((n) => ({ datum: n.datum, punkte: n.punkte, titel: n.titel, schulaufgabe: n.art === 'schulaufgabe' }))}
+              referenz={ergebnis.punkte !== null ? { wert: ergebnis.punkte, label: 'Halbjahr' } : undefined}
+            />
+          )}
+        </Card>
+      )}
+
       <Card titel={`Noten ${HALBJAHR_LABEL[hj]}`}>
         {noten.length === 0 ? (
           <p className="muted">Noch keine Noten. Füge unten deine erste hinzu.</p>
@@ -138,7 +174,7 @@ export function FachSeite({ fach, update, navigate, hj }: Props) {
           </ul>
         )}
         <NotenFormular
-          key={bearbeite?.id ?? 'neu'}
+          key={bearbeite?.id ?? `neu-${formularNr}`}
           start={bearbeite}
           onAbbrechen={() => setBearbeite(null)}
           onSpeichern={(n) => {
@@ -148,6 +184,7 @@ export function FachSeite({ fach, update, navigate, hj }: Props) {
               else f.noten[hj].push(n);
             });
             setBearbeite(null);
+            setFormularNr((x) => x + 1);
           }}
         />
       </Card>
@@ -326,6 +363,8 @@ function Zielrechner({ noten }: { noten: Note[] }) {
         )}
         {r.status === 'unmoeglich' && <>Mit einer einzigen Leistung nicht mehr erreichbar – selbst 15 Punkte reichen nicht.</>}
       </div>
+      <h3 className="unterueberschrift">Was wäre wenn …</h3>
+      <ErgebnisStreifen werte={fachSzenario(noten, art, gewicht)} ziel={ziel} beschriftung="Halbjahresergebnis je nach Punkten in der nächsten Leistung" />
     </Card>
   );
 }

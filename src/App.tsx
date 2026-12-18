@@ -31,12 +31,12 @@ export function App() {
     inhalt = fach ? (
       <FachSeite daten={daten} fach={fach} update={update} navigate={navigate} hj={route[2] === 'h2' ? 'h2' : 'h1'} />
     ) : (
-      <Uebersicht daten={daten} navigate={navigate} />
+      <Uebersicht daten={daten} navigate={navigate} setDaten={setDaten} />
     );
   } else if (seite === 'abitur') inhalt = <AbiturSeite daten={daten} update={update} navigate={navigate} />;
   else if (seite === 'statistik') inhalt = <StatistikSeite daten={daten} navigate={navigate} />;
   else if (seite === 'einstellungen') inhalt = <EinstellungenSeite daten={daten} update={update} setDaten={setDaten} />;
-  else inhalt = <Uebersicht daten={daten} navigate={navigate} />;
+  else inhalt = <Uebersicht daten={daten} navigate={navigate} setDaten={setDaten} />;
 
   const aktiv = seite === 'fach' ? 'uebersicht' : seite;
 

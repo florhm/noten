@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import { punkteZuNote } from '../lib/calc';
 import type { PruefStatus } from '../lib/calc';
@@ -96,6 +97,14 @@ export function Zahlenfeld(props: {
   id?: string;
   label?: string;
 }) {
+  // Eigener Textzustand, damit man das Feld leeren und neu tippen kann
+  const [text, setText] = useState(String(props.value));
+  const [fokus, setFokus] = useState(false);
+  useEffect(() => {
+    if (!fokus) setText(String(props.value));
+  }, [props.value, fokus]);
+  const gueltig = (v: number) =>
+    Number.isFinite(v) && (props.min === undefined || v >= props.min) && (props.max === undefined || v <= props.max);
   return (
     <input
       type="number"
@@ -105,10 +114,16 @@ export function Zahlenfeld(props: {
       min={props.min}
       max={props.max}
       step={props.step ?? 1}
-      value={props.value}
+      value={text}
+      onFocus={() => setFokus(true)}
+      onBlur={() => {
+        setFokus(false);
+        setText(String(props.value));
+      }}
       onChange={(e) => {
+        setText(e.target.value);
         const v = Number(e.target.value.replace(',', '.'));
-        if (Number.isFinite(v)) props.onChange(v);
+        if (e.target.value.trim() !== '' && gueltig(v)) props.onChange(v);
       }}
     />
   );

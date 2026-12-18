@@ -1,5 +1,7 @@
 import { useState } from 'react';
 import { Card, PunkteChip, PunkteSelect, StatusBadge } from '../components/ui';
+import { AbiSkala, SegmentBalken, XYLinie } from '../components/visuals';
+import { abiSzenario } from '../lib/stats';
 import {
   abiZiel,
   aktiveFaecher,
@@ -9,6 +11,7 @@ import {
   formatPunkte,
   halbjahrErgebnis,
   istPflicht,
+  punkteZuNote,
 } from '../lib/calc';
 import type { AppDaten } from '../lib/types';
 import { HALBJAHRE } from '../lib/types';
@@ -25,6 +28,21 @@ export function AbiturSeite({ daten, update }: { daten: AppDaten; update: Update
   const [ziel, setZiel] = useState(2.0);
   const z = abiZiel(daten, ziel);
   const hjSumme = abi.einbringung.eingebracht.reduce((s, x) => s + x.punkte, 0);
+  const szenario = Array.from({ length: 16 }, (_, p) => {
+    const n = abiSzenario(daten, p) ?? 5.6;
+    return {
+      x: p,
+      y: n,
+      tip: (
+        <>
+          <strong>Ø {p} Punkte</strong> in den offenen Leistungen
+          <br />→ Abischnitt {formatNote(n)}
+        </>
+      ),
+    };
+  });
+  const pruefSumme = abi.pruefungen.reduce((s, x) => s + x.punkte * x.faktor, 0);
+  const extraSumme = abi.extras.reduce((s, x) => s + x.punkte * x.faktor, 0);
 
   return (
     <div className="stack">
@@ -35,6 +53,7 @@ export function AbiturSeite({ daten, update }: { daten: AppDaten; update: Update
             Durchschnittsnote {abi.vollstaendig ? '' : '(Hochrechnung aus den bisherigen Ergebnissen)'}
           </div>
           <div className="hero-wert">{formatNote(abi.note)}</div>
+          <AbiSkala note={abi.note} ziel={ziel} />
           <div className="hero-sub">
             N = 17/3 − 5 · E / M = 17/3 − 5 · {abi.E} / {abi.M || 'M'}
             {abi.noteRoh !== null && <> = {abi.noteRoh.toLocaleString('de-DE', { maximumFractionDigits: 3 })}</>}
@@ -73,6 +92,36 @@ export function AbiturSeite({ daten, update }: { daten: AppDaten; update: Update
           </p>
         </Card>
       </div>
+
+      <Card titel="Szenario: So hängt dein Abischnitt von den offenen Leistungen ab">
+        {szenario.every((p) => p.y === szenario[0].y) ? (
+          <p className="muted">Alle Leistungen stehen fest – dein Schnitt ändert sich nicht mehr.</p>
+        ) : (
+          <>
+            <XYLinie
+              ariaLabel="Abischnitt in Abhängigkeit vom Punkteschnitt der offenen Leistungen"
+              punkte={szenario}
+              xMin={0}
+              xMax={15}
+              yMin={1}
+              yMax={Math.max(4.5, ...szenario.map((p) => p.y))}
+              yUmkehren
+              xTicks={[0, 3, 6, 9, 12, 15]}
+              yTicks={[1, 2, 3, 4, 5].filter((t) => t <= Math.max(4.5, ...szenario.map((p) => p.y)))}
+              formatY={(v) => formatNote(v)}
+              formatX={(v) => `${v} P`}
+              referenzen={[
+                { y: ziel, label: `Ziel ${formatNote(ziel)}` },
+                { y: 4, label: 'Bestehensgrenze 4,0' },
+              ]}
+            />
+            <p className="muted klein-text">
+              Waagrecht: Punkte, die du im Schnitt in allen offenen Leistungen holst (fehlende Halbjahre, Prüfungen ohne Ergebnis). Senkrecht:
+              der Abischnitt, der dann herauskommt. Fahr mit dem Finger oder der Maus über die Kurve.
+            </p>
+          </>
+        )}
+      </Card>
 
       <Card titel="Einbringung der Halbjahresergebnisse">
         <p className="muted">
@@ -176,6 +225,15 @@ export function AbiturSeite({ daten, update }: { daten: AppDaten; update: Update
       </Card>
 
       <Card titel="Punktsumme">
+        <SegmentBalken
+          gesamt={abi.MGesamt}
+          restLabel="noch offen / nicht erreicht"
+          segmente={[
+            { label: 'Halbjahre', wert: hjSumme, farbe: 'var(--series-1)' },
+            { label: 'Prüfungen', wert: pruefSumme, farbe: 'var(--series-2)' },
+            ...(abi.extras.length ? [{ label: 'Weitere', wert: extraSumme, farbe: 'var(--series-3)' }] : []),
+          ]}
+        />
         <table className="tabelle">
           <tbody>
             <tr>
@@ -235,6 +293,24 @@ export function AbiturSeite({ daten, update }: { daten: AppDaten; update: Update
           im Zweifel bei deiner Schule nachfragen.
         </p>
       </Card>
+
+      <details className="card aufklapp">
+        <summary>
+          <h2>Notenschlüssel: Punkte ↔ Note</h2>
+        </summary>
+        <div className="schluessel">
+          {Array.from({ length: 16 }, (_, i) => 15 - i).map((p) => (
+            <div key={p} className={`chip chip-${p >= 10 ? 'gut' : p >= 5 ? 'mittel' : p >= 4 ? 'knapp' : 'schlecht'}`}>
+              <strong>{p}</strong>
+              <span>{punkteZuNote(p)}</span>
+            </div>
+          ))}
+        </div>
+        <p className="muted klein-text">
+          Abischnitt aus dem Punkteschnitt: 15 P → 1,0 · 12 P → 1,6 · 10 P → 2,3 · 8 P → 3,0 · 6 P → 3,6 · 5 P → 4,0 (bei gleichem Schnitt in
+          allen Leistungen).
+        </p>
+      </details>
     </div>
   );
 }

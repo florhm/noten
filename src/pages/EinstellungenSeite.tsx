@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { Card, Zahlenfeld } from '../components/ui';
-import { neuesFach, standardDaten, standardEinstellungen } from '../lib/defaults';
+import { beispielDaten, neuesFach, standardDaten, standardEinstellungen } from '../lib/defaults';
 import { exportiereCsv, exportiereJson, normalisiereDaten } from '../lib/storage';
 import type { AppDaten, Theme } from '../lib/types';
 import type { Updater } from '../store';
@@ -262,6 +262,16 @@ export function EinstellungenSeite({
           </p>
         )}
         <hr />
+        <div className="knopfreihe">
+        <button
+          className="btn btn-sekundaer"
+          onClick={() => {
+            if (confirm('Beispieldaten laden? Deine aktuellen Noten werden dabei ersetzt – exportiere sie vorher, falls du sie behalten willst.'))
+              setDaten(beispielDaten());
+          }}
+        >
+          Beispieldaten laden
+        </button>
         <button
           className="btn btn-gefahr-voll"
           onClick={() => {
@@ -270,6 +280,7 @@ export function EinstellungenSeite({
         >
           Alles zurücksetzen
         </button>
+        </div>
       </Card>
 
       <Card titel="Über diesen Rechner">
