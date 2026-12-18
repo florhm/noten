@@ -210,7 +210,7 @@ hr {
     right: 0;
     z-index: 10;
     display: grid;
-    grid-template-columns: repeat(4, 1fr);
+    grid-template-columns: repeat(5, minmax(0, 1fr));
     background: color-mix(in srgb, var(--surface-1) 92%, transparent);
     backdrop-filter: blur(12px);
     border-top: 1px solid var(--border);
@@ -1592,3 +1592,18 @@ rect:focus-visible {
 .card-head {
   flex-wrap: wrap;
 }
+
+/* v3: Leistungsarten, Prüfungsart, Tabellenfuß */
+.fuss-text { white-space: normal; text-align: right; font-variant-numeric: tabular-nums; }
+.arten-liste { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 8px; }
+.arten-liste li { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1.4fr) minmax(0, 1fr) auto; gap: 8px; align-items: center; }
+.arten-liste input, .arten-liste select { min-width: 0; width: 100%; }
+@media (max-width: 560px) {
+  .arten-liste li { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; }
+  .arten-liste li > :first-child { grid-column: 1 / -1; }
+}
+.pruef-art { flex-basis: 100%; font-size: 0.9rem; }
+.pruef-erg { margin-left: 6px; font-weight: 600; }
+.feld-check { align-self: end; padding-bottom: 10px; }
+.typ-wahl { display: flex; flex-wrap: wrap; gap: 6px; }
+.typ-wahl button { flex: 1 1 auto; }

@@ -63,7 +63,7 @@ describe('Szenarien', () => {
     expect(d.faecher[0].pruefung).toBeNull();
   });
   it('Abiszenario bei leeren Daten = Note aus p', () => {
-    const d = { version: 1 as const, faecher: [neuesFach('A', { pruefungsfach: true }), neuesFach('B')], einstellungen: standardEinstellungen() };
+    const d = { version: 1 as const, faecher: [neuesFach('A', { pruefungsfach: true }), neuesFach('B')], termine: [], einstellungen: standardEinstellungen() };
     d.einstellungen.anzahlEinbringen = 4;
     expect(abiSzenario(d, 15)).toBe(1);
     expect(abiSzenario(d, 10)).toBe(2.3);

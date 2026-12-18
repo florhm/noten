@@ -1,5 +1,5 @@
 /** Statistik- und Szenario-Funktionen für die Auswertungen */
-import { aktiveFaecher, berechneAbi, halbjahrAusNoten, halbjahrErgebnis, kleinSchnitt } from './calc';
+import { aktiveFaecher, berechneAbi, halbjahrAusNoten, halbjahrErgebnis, kleinSchnitt, pruefungsErgebnis, seminarPunkte } from './calc';
 import type { AppDaten, Fach, LeistungsArt, Note } from './types';
 
 export interface Kennzahlen {
@@ -100,15 +100,18 @@ export function abiSzenario(daten: AppDaten, p: number): number | null {
     for (const hj of ['h1', 'h2'] as const) {
       if (halbjahrErgebnis(f, hj).punkte === null) f.hjFest[hj] = p;
     }
-    if (f.pruefungsfach && f.pruefung === null) {
-      f.pruefung = p;
+    if (f.pruefungsfach) {
+      if (f.pruefung === null) f.pruefung = p;
+      if (f.muendlichePruefung && f.pruefungMuendlich === null) f.pruefungMuendlich = p;
       f.pruefungErwartet = null;
     }
   }
   const e = d.einstellungen;
-  if (e.zusatz.aktiv && e.zusatz.punkte === null) e.zusatz.punkte = p;
-  if (e.abschluss === 'allgemein' && e.ergaenzungspruefung.aktiv && e.ergaenzungspruefung.punkte === null)
-    e.ergaenzungspruefung.punkte = p;
+  if (seminarPunkte(e) === null) e.seminar.fest = p;
+  const fs = e.fremdsprache;
+  if (fs.h12_1 === null) fs.h12_1 = p;
+  if (fs.h12_2 === null) fs.h12_2 = p;
+  if (fs.ergaenzung === null) fs.ergaenzung = p;
   return berechneAbi(d).note;
 }
 
@@ -121,7 +124,7 @@ export function fortschritt(daten: AppDaten) {
   return {
     halbjahre: hj,
     halbjahreGesamt: faecher.length * 2,
-    pruefungen: pf.filter((f) => f.pruefung !== null).length,
+    pruefungen: pf.filter((f) => pruefungsErgebnis(f) !== null).length,
     pruefungenGesamt: pf.length,
   };
 }

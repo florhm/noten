@@ -1,0 +1,438 @@
+/* ---------- Werkzeuge, Druckansicht, Backup-Erinnerung ---------- */
+
+/* Navigation: 5 Einträge oben auch auf schmaleren Desktops */
+@media (min-width: 721px) and (max-width: 900px) {
+  .nav-top a {
+    padding: 0.4rem 0.6rem;
+    font-size: 0.92rem;
+  }
+  .brand small {
+    display: none;
+  }
+}
+.nav-label {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Überschrift mit Knopf rechts */
+.seitenkopf-zeile {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+.werkzeug-intro {
+  margin: -0.5rem 0 0;
+}
+.werkzeug-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 1rem;
+  align-items: start;
+}
+@media (max-width: 720px) {
+  .werkzeug-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Eingabe links, großes Ergebnis rechts */
+.umrechner {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 1rem;
+  align-items: end;
+}
+.umrechner-ergebnis {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  min-width: 5.5rem;
+}
+.umrechner-ergebnis span {
+  font-size: 0.8rem;
+}
+.umrechner-ergebnis strong {
+  font-size: 2rem;
+  line-height: 1.1;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.werkzeug-formel {
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+input[aria-invalid='true'] {
+  border-color: var(--critical);
+}
+
+.tabelle-kompakt th,
+.tabelle-kompakt td {
+  padding: 0.3rem 0.5rem;
+}
+.tabelle-kompakt .chip {
+  height: 1.5rem;
+  min-width: 1.8rem;
+  font-size: 0.8rem;
+}
+.tabelle caption {
+  text-align: left;
+  font-size: 0.8rem;
+  padding: 0.75rem 0.5rem 0.25rem;
+}
+.zeile-aktiv {
+  background: var(--accent-soft);
+}
+.zeile-aktiv th,
+.zeile-aktiv td {
+  font-weight: 650;
+}
+
+/* Prozent → Punkte */
+.prozent-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem 1.5rem;
+}
+@media (min-width: 860px) {
+  .prozent-layout {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: start;
+  }
+}
+.be-eingabe {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  gap: 0.6rem;
+  align-items: end;
+}
+.be-trenner {
+  padding-bottom: 0.6rem;
+  color: var(--ink-2);
+}
+.be-ergebnis,
+.schnell-ergebnis {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.75rem;
+  margin-top: 0.9rem;
+  padding: 0.75rem 0.9rem;
+  border-radius: 10px;
+  background: var(--surface-2);
+}
+.be-ergebnis > div,
+.schnell-ergebnis > div {
+  display: flex;
+  flex-direction: column;
+}
+.be-ergebnis span.muted,
+.schnell-ergebnis span.muted {
+  font-size: 0.8rem;
+}
+.be-ergebnis strong,
+.schnell-ergebnis strong {
+  font-size: 1.5rem;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.2rem;
+}
+.be-note {
+  font-size: 0.95rem;
+  font-weight: 500;
+  color: var(--ink-2);
+}
+.be-tipp {
+  font-size: 0.85rem;
+  margin: 0.5rem 0 0;
+}
+.be-tabelle {
+  margin-top: 0.25rem;
+}
+.prozent-input {
+  width: 4.5rem !important;
+  min-height: 2rem !important;
+  padding: 0.2rem 0.4rem !important;
+  text-align: right;
+}
+
+/* Schnellrechner Halbjahr */
+.schnell-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr) minmax(0, 0.6fr) auto;
+  gap: 0.6rem;
+  align-items: end;
+}
+@media (max-width: 600px) {
+  .schnell-form {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .schnell-form .btn {
+    grid-column: 1 / -1;
+  }
+}
+.schnell-listen {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 1rem;
+  margin-top: 1rem;
+}
+.schnell-titel {
+  font-size: 0.8rem;
+  color: var(--ink-2);
+  font-weight: 600;
+  margin: 0 0 0.35rem;
+}
+.schnell-leer {
+  margin: 0;
+  font-size: 0.85rem;
+}
+.schnell-chips {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+.schnell-chips li {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.15rem;
+  background: var(--surface-2);
+  border-radius: 10px;
+  padding: 0.15rem 0.1rem 0.15rem 0.2rem;
+}
+.schnell-chips small {
+  font-size: 0.75rem;
+}
+.schnell-weg {
+  min-width: 1.8rem !important;
+  min-height: 1.8rem !important;
+}
+
+/* ---------- Backup-Erinnerung ---------- */
+.backup-banner {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  margin-bottom: 1rem;
+  padding: 0.7rem 0.9rem;
+  border-radius: var(--radius);
+  background: var(--warning-soft);
+  color: var(--ink);
+  border: 1px solid color-mix(in srgb, var(--warning) 45%, transparent);
+}
+.backup-banner p {
+  margin: 0;
+  flex: 1 1 16rem;
+  font-size: 0.9rem;
+}
+.backup-icon {
+  font-size: 1.3rem;
+  color: var(--warning-ink);
+}
+.backup-knoepfe {
+  display: flex;
+  gap: 0.5rem;
+  margin-left: auto;
+}
+
+/* ---------- Druckansicht ---------- */
+.druck-blatt {
+  background: var(--surface-1);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  padding: 1.4rem 1.5rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+.druck-kopf {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 1rem;
+  flex-wrap: wrap;
+  border-bottom: 2px solid var(--ink);
+  padding-bottom: 0.75rem;
+}
+.druck-kopf p {
+  margin: 0.15rem 0 0;
+}
+.druck-note {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+}
+.druck-note span {
+  font-size: 0.8rem;
+}
+.druck-note strong {
+  font-size: 2.4rem;
+  line-height: 1.05;
+  font-weight: 650;
+}
+.druck-tabelle th,
+.druck-tabelle td {
+  padding: 0.35rem 0.5rem;
+}
+.druck-tabelle tbody .tag {
+  white-space: nowrap;
+}
+.druck-tabelle tbody th {
+  overflow-wrap: break-word;
+}
+.druck-tabelle .kurz {
+  display: none;
+}
+.druck-gestrichen {
+  color: var(--ink-2);
+}
+.druck-tabelle sup {
+  font-size: 0.7em;
+}
+.druck-unten {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 1.5rem;
+  margin-top: 0.5rem;
+}
+.druck-unten h2 {
+  margin-bottom: 0.5rem;
+}
+@media (max-width: 720px) {
+  .druck-unten {
+    grid-template-columns: 1fr;
+  }
+  .druck-blatt {
+    padding: 1rem 0.9rem;
+  }
+  .druck-tabelle tbody .tag {
+    display: none;
+  }
+  .druck-tabelle .lang {
+    display: none;
+  }
+  .druck-tabelle .kurz {
+    display: inline;
+  }
+  .druck-tabelle th,
+  .druck-tabelle td {
+    padding: 0.35rem 0.3rem;
+  }
+}
+.druck-fuss {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.25rem 1rem;
+  font-size: 0.78rem;
+  color: var(--ink-2);
+  border-top: 1px solid var(--border);
+  padding-top: 0.6rem;
+}
+
+@media print {
+  @page {
+    size: A4;
+    margin: 14mm 14mm 16mm;
+  }
+  html:root,
+  html:root[data-theme] {
+    color-scheme: light;
+    --page: #fff;
+    --surface-1: #fff;
+    --surface-2: #fff;
+    --ink: #000;
+    --ink-2: #333;
+    --border: #999;
+    --accent: #000;
+    --accent-soft: #fff;
+    --good-ink: #000;
+    --good-soft: #fff;
+    --warning-ink: #000;
+    --warning-soft: #fff;
+    --critical-ink: #000;
+    --critical-soft: #fff;
+    --shadow: none;
+    background: #fff;
+    color: #000;
+    font-size: 11pt;
+  }
+  body {
+    background: #fff;
+  }
+  .backup-banner,
+  .druck-aktionen,
+  .nav-top,
+  .nav-bottom {
+    display: none !important;
+  }
+  .inhalt {
+    max-width: none;
+    padding: 0 !important;
+  }
+  .druck-blatt {
+    border: 0;
+    border-radius: 0;
+    padding: 0;
+    box-shadow: none;
+  }
+  .tabelle-wrap {
+    overflow: visible;
+    margin: 0;
+  }
+  .tabelle tr,
+  .check-liste li,
+  .druck-fuss {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+  .tabelle thead {
+    display: table-header-group;
+  }
+  .tabelle th,
+  .tabelle td {
+    border-bottom-color: #bbb;
+  }
+  .druck-tabelle tbody .tag,
+  .druck-tabelle .lang {
+    display: inline;
+  }
+  .druck-tabelle tbody .tag {
+    border: 1px solid #999;
+  }
+  .druck-tabelle .kurz {
+    display: none;
+  }
+  .druck-unten {
+    grid-template-columns: 1fr 1fr;
+    break-inside: avoid;
+  }
+  .status {
+    border: 1px solid #666;
+    padding-left: 0.35rem;
+  }
+  .status-icon {
+    background: none !important;
+    color: #000 !important;
+    width: auto;
+  }
+  .tag {
+    background: none;
+    color: #000;
+  }
+  a {
+    color: #000;
+    text-decoration: none;
+  }
+}

@@ -1,8 +1,12 @@
 import { useRef, useState } from 'react';
-import { Card, Zahlenfeld } from '../components/ui';
-import { beispielDaten, neuesFach, standardDaten, standardEinstellungen } from '../lib/defaults';
+import { useToast } from '../components/Toast';
+import { Card, PunkteSelect } from '../components/ui';
+import { seminarPunkte } from '../lib/calc';
+import { beispielDaten, neueId, neuesFach, standardDaten, standardLeistungsarten } from '../lib/defaults';
 import { exportiereCsv, exportiereJson, normalisiereDaten } from '../lib/storage';
-import type { AppDaten, Theme } from '../lib/types';
+import { lokalesDatum } from '../lib/termine';
+import { LETZTER_EXPORT_KEY, setzeZeitstempel } from '../lib/werkzeuge';
+import type { AppDaten, Fach, FsNachweis, LeistungsArt, Theme } from '../lib/types';
 import type { Updater } from '../store';
 
 function download(name: string, inhalt: string, typ: string) {
@@ -27,10 +31,32 @@ export function EinstellungenSeite({
   setDaten: (d: AppDaten) => void;
 }) {
   const e = daten.einstellungen;
+  const toast = useToast();
+
+  /** Löscht ein Fach samt seiner Termine sofort; „Rückgängig“ stellt beides an der alten Position wieder her */
+  const loescheFach = (f: Fach) => {
+    const i = daten.faecher.findIndex((x) => x.id === f.id);
+    const termine = daten.termine.map((t, ti) => ({ t, ti })).filter((x) => x.t.fachId === f.id);
+    update((d) => {
+      d.faecher = d.faecher.filter((x) => x.id !== f.id);
+      d.termine = d.termine.filter((t) => t.fachId !== f.id);
+    });
+    const anzahl = f.noten.h1.length + f.noten.h2.length;
+    toast(`„${f.name}“ gelöscht${anzahl ? ` (mit ${anzahl} ${anzahl === 1 ? 'Note' : 'Noten'})` : ''}`, {
+      rueckgaengig: () =>
+        update((d) => {
+          if (d.faecher.some((x) => x.id === f.id)) return;
+          d.faecher.splice(Math.min(i, d.faecher.length), 0, f);
+          for (const { t, ti } of termine) {
+            if (!d.termine.some((x) => x.id === t.id)) d.termine.splice(Math.min(ti, d.termine.length), 0, t);
+          }
+        }),
+    });
+  };
   const [neuerName, setNeuerName] = useState('');
   const [meldung, setMeldung] = useState<{ text: string; fehler?: boolean } | null>(null);
   const datei = useRef<HTMLInputElement>(null);
-  const datum = new Date().toISOString().slice(0, 10);
+  const datum = lokalesDatum();
 
   return (
     <div className="stack">
@@ -86,13 +112,13 @@ export function EinstellungenSeite({
                   />
                   Pflicht einbringen
                 </label>
-                <label className="check" title="z. B. 2. Fremdsprache: zählt nur bei allgemeiner Hochschulreife (dann Pflicht)">
+                <label className="check" title="Wird über die Einstellungen zur 2. Fremdsprache ein- oder ausgeblendet">
                   <input
                     type="checkbox"
                     checked={f.nurAllgemein}
                     onChange={(ev) => update((d) => (d.faecher[i].nurAllgemein = ev.target.checked))}
                   />
-                  Nur allg. HSR
+                  2. Fremdsprache
                 </label>
               </div>
               <div className="fach-knoepfe">
@@ -115,11 +141,7 @@ export function EinstellungenSeite({
                 <button
                   className="btn btn-icon btn-gefahr"
                   aria-label={`${f.name} löschen`}
-                  onClick={() => {
-                    const anzahl = f.noten.h1.length + f.noten.h2.length;
-                    if (confirm(`„${f.name}“ löschen?${anzahl ? ` Dabei gehen ${anzahl} Noten verloren.` : ''}`))
-                      update((d) => d.faecher.splice(i, 1));
-                  }}
+                  onClick={() => loescheFach(f)}
                 >
                   🗑
                 </button>
@@ -143,78 +165,148 @@ export function EinstellungenSeite({
         </form>
       </Card>
 
-      <Card titel="Berechnungsregeln">
+      <Card titel="Leistungsarten">
         <p className="muted">
-          Voreingestellt nach FOBOSO für FOS 13. Nur ändern, wenn deine Schule es anders handhabt.
+          Exen, Kurzarbeiten und mündliche Noten bilden zusammen einen gewichteten Schnitt. Dieser Schnitt zählt so viel wie eine
+          Schulaufgabe (§ 21 FOBOSO). Das Gewicht ist die Vorgabe beim Eintragen und lässt sich pro Note ändern.
+        </p>
+        <ul className="arten-liste">
+          {e.leistungsarten.map((t, i) => (
+            <li key={t.id}>
+              <input
+                type="text"
+                aria-label="Bezeichnung"
+                value={t.name}
+                onChange={(ev) => update((d) => (d.einstellungen.leistungsarten[i].name = ev.target.value))}
+              />
+              <select
+                aria-label={`Zählt als (${t.name})`}
+                value={t.art}
+                onChange={(ev) => update((d) => (d.einstellungen.leistungsarten[i].art = ev.target.value as LeistungsArt))}
+              >
+                <option value="schulaufgabe">Schulaufgabe</option>
+                <option value="klein">Kleiner Leistungsnachweis</option>
+              </select>
+              {t.art === 'klein' ? (
+                <select
+                  aria-label={`Gewicht (${t.name})`}
+                  value={t.gewicht}
+                  onChange={(ev) => update((d) => (d.einstellungen.leistungsarten[i].gewicht = Number(ev.target.value)))}
+                >
+                  {[0.5, 1, 1.5, 2, 3].map((g) => (
+                    <option key={g} value={g}>
+                      {g.toLocaleString('de-DE')}-fach
+                    </option>
+                  ))}
+                </select>
+              ) : (
+                <span className="muted klein-text">zählt wie der Schnitt</span>
+              )}
+              <button
+                className="btn btn-icon btn-gefahr"
+                aria-label={`${t.name} löschen`}
+                disabled={e.leistungsarten.length <= 1}
+                onClick={() => update((d) => d.einstellungen.leistungsarten.splice(i, 1))}
+              >
+                🗑
+              </button>
+            </li>
+          ))}
+        </ul>
+        <div className="knopfreihe">
+          <button
+            className="btn btn-sekundaer"
+            onClick={() => update((d) => d.einstellungen.leistungsarten.push({ id: neueId(), name: 'Referat', art: 'klein', gewicht: 1 }))}
+          >
+            + Leistungsart
+          </button>
+          <button className="btn btn-sekundaer" onClick={() => update((d) => (d.einstellungen.leistungsarten = standardLeistungsarten()))}>
+            Standard wiederherstellen
+          </button>
+        </div>
+      </Card>
+
+      <Card titel="Seminar">
+        <p className="muted">
+          Das Seminar zählt doppelt im Abschlussergebnis. Punkte = (2 × Seminarphase + 2 × Seminararbeit + Prüfungsgespräch) ÷ 5
+          (§ 17 FOBOSO). Wenn du die Endpunktzahl schon kennst, trag sie direkt ein.
         </p>
         <div className="form-grid">
           <label className="feld">
-            <span>Einzubringende Halbjahresergebnisse</span>
-            <Zahlenfeld value={e.anzahlEinbringen} min={1} onChange={(v) => update((d) => (d.einstellungen.anzahlEinbringen = Math.max(1, Math.round(v))))} />
+            <span>Seminarphase</span>
+            <PunkteSelect leer="noch offen" value={e.seminar.phase} onChange={(v) => update((d) => (d.einstellungen.seminar.phase = v))} />
           </label>
           <label className="feld">
-            <span>Max. Streichungen pro Fach</span>
-            <Zahlenfeld
-              value={e.maxStreichenProFach}
-              min={0}
-              max={2}
-              onChange={(v) => update((d) => (d.einstellungen.maxStreichenProFach = Math.min(2, Math.max(0, Math.round(v)))))}
-            />
+            <span>Seminararbeit</span>
+            <PunkteSelect leer="noch offen" value={e.seminar.arbeit} onChange={(v) => update((d) => (d.einstellungen.seminar.arbeit = v))} />
           </label>
           <label className="feld">
-            <span>Faktor Prüfungsergebnisse</span>
-            <Zahlenfeld value={e.pruefungsFaktor} min={1} step={1} onChange={(v) => update((d) => (d.einstellungen.pruefungsFaktor = Math.max(1, v)))} />
+            <span>Prüfungsgespräch</span>
+            <PunkteSelect leer="noch offen" value={e.seminar.gespraech} onChange={(v) => update((d) => (d.einstellungen.seminar.gespraech = v))} />
+          </label>
+          <label className="feld">
+            <span>Endpunktzahl (optional)</span>
+            <PunkteSelect leer="berechnen" value={e.seminar.fest} onChange={(v) => update((d) => (d.einstellungen.seminar.fest = v))} />
           </label>
         </div>
-        <fieldset className="unterbereich">
-          <legend>
-            <label className="check">
+        <p>
+          Seminar: <strong>{seminarPunkte(e) === null ? 'noch offen' : `${seminarPunkte(e)} Punkte`}</strong>
+        </p>
+      </Card>
+
+      <Card titel="2. Fremdsprache">
+        <div className="form-grid">
+          <label className="feld">
+            <span>Nachweis für die allgemeine Hochschulreife</span>
+            <select
+              value={e.fremdsprache.nachweis}
+              onChange={(ev) => update((d) => (d.einstellungen.fremdsprache.nachweis = ev.target.value as FsNachweis))}
+            >
+              <option value="unterricht13">Unterricht in der 13 (13/1 und 13/2 Pflicht)</option>
+              <option value="fortgefuehrt12">Fortgeführt aus der 12 (12/1 und 12/2 zählen zusätzlich)</option>
+              <option value="ergaenzungspruefung">Ergänzungsprüfung (zählt doppelt)</option>
+            </select>
+          </label>
+          {e.fremdsprache.nachweis !== 'unterricht13' && (
+            <label className="check feld-check">
               <input
                 type="checkbox"
-                checked={e.zusatz.aktiv}
-                onChange={(ev) => update((d) => (d.einstellungen.zusatz.aktiv = ev.target.checked))}
+                checked={e.fremdsprache.in13Belegt}
+                onChange={(ev) => update((d) => (d.einstellungen.fremdsprache.in13Belegt = ev.target.checked))}
               />
-              Zusätzliche Leistung einrechnen (z. B. Seminar)
+              Auch in der 13 als Fach belegt
             </label>
-          </legend>
-          {e.zusatz.aktiv && (
-            <div className="form-grid">
-              <label className="feld">
-                <span>Bezeichnung</span>
-                <input type="text" value={e.zusatz.name} onChange={(ev) => update((d) => (d.einstellungen.zusatz.name = ev.target.value))} />
-              </label>
-              <label className="feld">
-                <span>Faktor</span>
-                <Zahlenfeld value={e.zusatz.faktor} min={1} onChange={(v) => update((d) => (d.einstellungen.zusatz.faktor = Math.max(1, v)))} />
-              </label>
-            </div>
           )}
-        </fieldset>
-        {e.abschluss === 'allgemein' && (
-          <fieldset className="unterbereich">
-            <legend>
-              <label className="check">
-                <input
-                  type="checkbox"
-                  checked={e.ergaenzungspruefung.aktiv}
-                  onChange={(ev) => update((d) => (d.einstellungen.ergaenzungspruefung.aktiv = ev.target.checked))}
-                />
-                Ergänzungsprüfung in der 2. Fremdsprache
-              </label>
-            </legend>
-          </fieldset>
+        </div>
+        {e.fremdsprache.nachweis === 'fortgefuehrt12' && (
+          <div className="form-grid">
+            <label className="feld">
+              <span>Halbjahresergebnis 12/1</span>
+              <PunkteSelect leer="noch offen" value={e.fremdsprache.h12_1} onChange={(v) => update((d) => (d.einstellungen.fremdsprache.h12_1 = v))} />
+            </label>
+            <label className="feld">
+              <span>Halbjahresergebnis 12/2</span>
+              <PunkteSelect leer="noch offen" value={e.fremdsprache.h12_2} onChange={(v) => update((d) => (d.einstellungen.fremdsprache.h12_2 = v))} />
+            </label>
+          </div>
         )}
-        <button
-          className="btn btn-sekundaer"
-          onClick={() =>
-            update((d) => {
-              const theme = d.einstellungen.theme;
-              d.einstellungen = { ...standardEinstellungen(), abschluss: d.einstellungen.abschluss, theme };
-            })
-          }
-        >
-          Regeln zurücksetzen
-        </button>
+        {e.fremdsprache.nachweis === 'ergaenzungspruefung' && (
+          <div className="form-grid">
+            <label className="feld">
+              <span>Ergebnis der Ergänzungsprüfung</span>
+              <PunkteSelect leer="noch offen" value={e.fremdsprache.ergaenzung} onChange={(v) => update((d) => (d.einstellungen.fremdsprache.ergaenzung = v))} />
+            </label>
+          </div>
+        )}
+        <p className="muted">
+          {e.abschluss === 'allgemein'
+            ? e.fremdsprache.nachweis === 'unterricht13'
+              ? 'Höchstpunktzahl 390. Mindestens 4 Punkte in 13/2 und im Gesamtergebnis der 2. Fremdsprache nötig (§ 38 FOBOSO).'
+              : e.fremdsprache.nachweis === 'fortgefuehrt12'
+                ? 'Höchstpunktzahl 420. Mindestens 4 Punkte in 12/2 und im Gesamtergebnis über alle Halbjahre nötig (§ 38 FOBOSO).'
+                : 'Höchstpunktzahl 420. Mindestens 4 Punkte in der Ergänzungsprüfung nötig (§ 38 FOBOSO).'
+            : 'Du strebst die fachgebundene Hochschulreife an: Die 2. Fremdsprache zählt nur, wenn du sie in der 13 belegst, wie ein normales Fach.'}
+        </p>
       </Card>
 
       <Card titel="Daten sichern & übertragen">
@@ -223,7 +315,10 @@ export function EinstellungenSeite({
           Gerät zu übertragen.
         </p>
         <div className="knopfreihe">
-          <button className="btn btn-primaer" onClick={() => download(`noten-${datum}.json`, exportiereJson(daten), 'application/json')}>
+          <button className="btn btn-primaer" onClick={() => {
+              download(`noten-${datum}.json`, exportiereJson(daten), 'application/json');
+              setzeZeitstempel(LETZTER_EXPORT_KEY);
+            }}>
             Export (JSON)
           </button>
           <button

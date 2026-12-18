@@ -1,5 +1,6 @@
-import { neueId, standardDaten, standardEinstellungen } from './defaults';
-import type { AppDaten, Einstellungen, Fach, HalbjahrKey, Note } from './types';
+import { neueId, standardDaten, standardEinstellungen, standardLeistungsarten, typName } from './defaults';
+import { istGueltigesDatum } from './termine';
+import type { AppDaten, Einstellungen, Fach, HalbjahrKey, Leistungstyp, Note, Termin } from './types';
 
 export const STORAGE_KEY = 'notenrechner.v1';
 
@@ -24,6 +25,7 @@ function normNote(x: unknown): Note | null {
     gewicht: art === 'klein' && istZahl(n.gewicht) && n.gewicht > 0 ? n.gewicht : 1,
     titel: typeof n.titel === 'string' ? n.titel : '',
     datum: typeof n.datum === 'string' ? n.datum : '',
+    ...(typeof n.typ === 'string' && n.typ ? { typ: n.typ.slice(0, 60) } : {}),
   };
 }
 
@@ -44,29 +46,87 @@ function normFach(x: unknown): Fach | null {
     noten: { h1: normListe('h1'), h2: normListe('h2') },
     hjFest: { h1: punkteOderNull(fest.h1), h2: punkteOderNull(fest.h2) },
     pruefung: punkteOderNull(f.pruefung),
+    // Ältere Daten: Englisch hat immer eine mündliche Prüfung (§ 33 Abs. 1 FOBOSO)
+    muendlichePruefung:
+      typeof f.muendlichePruefung === 'boolean' ? f.muendlichePruefung : f.pruefungsfach === true && f.name.trim().toLowerCase() === 'englisch',
+    pruefungMuendlich: punkteOderNull(f.pruefungMuendlich),
     pruefungErwartet: punkteOderNull(f.pruefungErwartet),
+    zielPunkte: punkteOderNull(f.zielPunkte),
   };
+}
+
+function normTermin(x: unknown, fachIds: Set<string>): Termin | null {
+  if (!x || typeof x !== 'object') return null;
+  const t = x as Record<string, unknown>;
+  if (typeof t.fachId !== 'string' || !fachIds.has(t.fachId)) return null;
+  if (t.hj !== 'h1' && t.hj !== 'h2') return null;
+  if (t.art !== 'schulaufgabe' && t.art !== 'klein') return null;
+  if (!istGueltigesDatum(t.datum)) return null;
+  return {
+    id: typeof t.id === 'string' && t.id ? t.id : neueId(),
+    fachId: t.fachId,
+    hj: t.hj,
+    art: t.art,
+    titel: typeof t.titel === 'string' ? t.titel.slice(0, 200) : '',
+    datum: t.datum,
+    ...(typeof t.typ === 'string' && t.typ ? { typ: t.typ.slice(0, 60) } : {}),
+  };
+}
+
+function normLeistungsarten(x: unknown): Leistungstyp[] {
+  const d = standardLeistungsarten();
+  if (!Array.isArray(x)) return d;
+  const liste: Leistungstyp[] = [];
+  for (const y of x) {
+    if (!y || typeof y !== 'object') continue;
+    const t = y as Record<string, unknown>;
+    if (typeof t.name !== 'string' || !t.name.trim()) continue;
+    const art = t.art === 'schulaufgabe' ? 'schulaufgabe' : 'klein';
+    liste.push({
+      id: typeof t.id === 'string' && t.id ? t.id : neueId(),
+      name: t.name.slice(0, 40),
+      art,
+      gewicht: art === 'klein' && istZahl(t.gewicht) && t.gewicht > 0 ? t.gewicht : 1,
+    });
+  }
+  return liste.length ? liste : d;
 }
 
 function normEinstellungen(x: unknown): Einstellungen {
   const d = standardEinstellungen();
   if (!x || typeof x !== 'object') return d;
   const e = x as Record<string, unknown>;
-  const z = (e.zusatz ?? {}) as Record<string, unknown>;
-  const ep = (e.ergaenzungspruefung ?? {}) as Record<string, unknown>;
+  const sem = (e.seminar ?? {}) as Record<string, unknown>;
+  const fs = (e.fremdsprache ?? null) as Record<string, unknown> | null;
+  // Migration älterer Versionen: „zusatz“ (Seminar) und „ergaenzungspruefung“
+  const altZusatz = (e.zusatz ?? {}) as Record<string, unknown>;
+  const altEp = (e.ergaenzungspruefung ?? {}) as Record<string, unknown>;
+  const nachweis =
+    fs && (fs.nachweis === 'unterricht13' || fs.nachweis === 'fortgefuehrt12' || fs.nachweis === 'ergaenzungspruefung')
+      ? fs.nachweis
+      : altEp.aktiv === true
+        ? 'ergaenzungspruefung'
+        : d.fremdsprache.nachweis;
   return {
     abschluss: e.abschluss === 'fachgebunden' ? 'fachgebunden' : 'allgemein',
-    anzahlEinbringen: istZahl(e.anzahlEinbringen) && e.anzahlEinbringen > 0 ? Math.round(e.anzahlEinbringen) : d.anzahlEinbringen,
-    maxStreichenProFach:
-      istZahl(e.maxStreichenProFach) && e.maxStreichenProFach >= 0 ? Math.round(e.maxStreichenProFach) : d.maxStreichenProFach,
-    pruefungsFaktor: istZahl(e.pruefungsFaktor) && e.pruefungsFaktor > 0 ? e.pruefungsFaktor : d.pruefungsFaktor,
-    zusatz: {
-      aktiv: z.aktiv === true,
-      name: typeof z.name === 'string' && z.name ? z.name : d.zusatz.name,
-      faktor: istZahl(z.faktor) && z.faktor > 0 ? z.faktor : d.zusatz.faktor,
-      punkte: punkteOderNull(z.punkte),
+    // Diese drei Werte legt die FOBOSO fest (§ 35 Abs. 4 und 7)
+    anzahlEinbringen: d.anzahlEinbringen,
+    maxStreichenProFach: d.maxStreichenProFach,
+    pruefungsFaktor: d.pruefungsFaktor,
+    seminar: {
+      phase: punkteOderNull(sem.phase),
+      arbeit: punkteOderNull(sem.arbeit),
+      gespraech: punkteOderNull(sem.gespraech),
+      fest: punkteOderNull(sem.fest) ?? (altZusatz.aktiv === true ? punkteOderNull(altZusatz.punkte) : null),
     },
-    ergaenzungspruefung: { aktiv: ep.aktiv === true, punkte: punkteOderNull(ep.punkte) },
+    fremdsprache: {
+      nachweis,
+      in13Belegt: fs && typeof fs.in13Belegt === 'boolean' ? fs.in13Belegt : d.fremdsprache.in13Belegt,
+      h12_1: fs ? punkteOderNull(fs.h12_1) : null,
+      h12_2: fs ? punkteOderNull(fs.h12_2) : null,
+      ergaenzung: fs ? punkteOderNull(fs.ergaenzung) : punkteOderNull(altEp.punkte),
+    },
+    leistungsarten: normLeistungsarten(e.leistungsarten),
     theme: e.theme === 'light' || e.theme === 'dark' ? e.theme : 'system',
   };
 }
@@ -76,9 +136,16 @@ export function normalisiereDaten(x: unknown): AppDaten {
   if (!x || typeof x !== 'object') throw new Error('Die Datei enthält keine gültigen Notendaten.');
   const d = x as Record<string, unknown>;
   if (!Array.isArray(d.faecher)) throw new Error('Die Datei enthält keine Fächerliste.');
+  const faecher = d.faecher.map(normFach).filter((f): f is Fach => f !== null);
+  const fachIds = new Set(faecher.map((f) => f.id));
+  // Ältere Daten haben noch keine Termine; Termine zu gelöschten Fächern fallen weg
+  const termine = Array.isArray(d.termine)
+    ? d.termine.map((t) => normTermin(t, fachIds)).filter((t): t is Termin => t !== null)
+    : [];
   return {
     version: 1,
-    faecher: d.faecher.map(normFach).filter((f): f is Fach => f !== null),
+    faecher,
+    termine,
     einstellungen: normEinstellungen(d.einstellungen),
   };
 }
@@ -113,7 +180,7 @@ export function exportiereCsv(d: AppDaten): string {
         zeilen.push([
           f.name,
           hj === 'h1' ? '13/1' : '13/2',
-          n.art === 'schulaufgabe' ? 'Schulaufgabe' : 'Kleiner LN',
+          typName(n, d.einstellungen.leistungsarten),
           n.titel,
           n.datum,
           String(n.punkte),

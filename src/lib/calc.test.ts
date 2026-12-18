@@ -10,8 +10,12 @@ import {
   halbjahrAusNoten,
   minPunktsummeFuerNote,
   noteAusPunkten,
+  mindestSumme,
+  pruefungsErgebnis,
+  pruefungsWert,
   punkteZuNote,
   rundePunkte,
+  seminarPunkte,
 } from './calc';
 import { neuesFach, standardEinstellungen } from './defaults';
 import type { AppDaten, Fach, Note } from './types';
@@ -25,7 +29,7 @@ function fachMit(name: string, h1: number | null, h2: number | null, opts: Parti
 }
 
 function daten(faecher: Fach[], einst = standardEinstellungen()): AppDaten {
-  return { version: 1, faecher, einstellungen: einst };
+  return { version: 1, faecher, termine: [], einstellungen: einst };
 }
 
 describe('Rundung', () => {
@@ -126,7 +130,9 @@ describe('Einbringung', () => {
       fachMit('FS', 1, 2, { nurAllgemein: true }),
       ...'ABCDEFGH'.split('').map((n) => fachMit(n, 10, 11)),
     ];
-    const r = berechneEinbringung(faecher, standardEinstellungen());
+    const e = standardEinstellungen();
+    e.fremdsprache.nachweis = 'unterricht13';
+    const r = berechneEinbringung(faecher, e);
     expect(r.gestrichen.every((s) => s.fachName !== 'FS')).toBe(true);
     expect(r.gestrichen.map((s) => s.punkte)).toEqual([10, 10]);
   });
@@ -149,23 +155,54 @@ describe('Abitur gesamt', () => {
       fachMit('Französisch', hj, hj, { nurAllgemein: true }),
     ];
   }
-  it('M = 16·15 + 4·2·15 = 360 ohne Zusatz', () => {
-    const r = berechneAbi(daten(volleKlasse(10, 10)));
+  function einst(nachweis: 'unterricht13' | 'fortgefuehrt12' | 'ergaenzungspruefung', seminar: number | null = 10) {
+    const e = standardEinstellungen();
+    e.fremdsprache.nachweis = nachweis;
+    e.seminar.fest = seminar;
+    return e;
+  }
+  it('2. Fremdsprache in der 13: M = 16·15 + 4·2·15 + Seminar 2·15 = 390', () => {
+    const r = berechneAbi(daten(volleKlasse(10, 10), einst('unterricht13')));
     expect(r.vollstaendig).toBe(true);
-    expect(r.M).toBe(360);
-    expect(r.MGesamt).toBe(360);
-    expect(r.E).toBe(360 * (10 / 15));
+    expect(r.M).toBe(390);
+    expect(r.MGesamt).toBe(390);
+    expect(r.E).toBe(260);
     expect(r.note).toBe(2.3);
   });
-  it('Zusatzleistung erhöht M auf 390', () => {
-    const e = standardEinstellungen();
-    e.zusatz = { ...e.zusatz, aktiv: true, punkte: 10 };
+  it('fortgeführte 2. Fremdsprache aus der 12: 12/1 und 12/2 zählen zusätzlich, M = 420', () => {
+    const e = einst('fortgefuehrt12');
+    e.fremdsprache.h12_1 = 7;
+    e.fremdsprache.h12_2 = 8;
     const r = berechneAbi(daten(volleKlasse(10, 10), e));
-    expect(r.M).toBe(390);
+    expect(r.MGesamt).toBe(420);
+    expect(r.M).toBe(420);
+    expect(r.E).toBe(260 + 15);
+    expect(r.vollstaendig).toBe(true);
   });
-  it('fachgebunden: 2. Fremdsprache zählt nicht, nichts wird gestrichen', () => {
-    const e = standardEinstellungen();
+  it('fehlende Werte aus der 12 machen das Ergebnis unvollständig', () => {
+    const r = berechneAbi(daten(volleKlasse(10, 10), einst('fortgefuehrt12')));
+    expect(r.vollstaendig).toBe(false);
+    expect(r.fehlendeExtras).toEqual(['2. Fremdsprache 12/1', '2. Fremdsprache 12/2']);
+    expect(r.MGesamt).toBe(420);
+  });
+  it('Ergänzungsprüfung zählt doppelt, M = 420', () => {
+    const e = einst('ergaenzungspruefung');
+    e.fremdsprache.in13Belegt = false;
+    e.fremdsprache.ergaenzung = 9;
+    const r = berechneAbi(daten(volleKlasse(10, 10), e));
+    expect(r.MGesamt).toBe(420);
+    expect(r.E).toBe(16 * 10 + 4 * 20 + 20 + 18);
+    // die 2. Fremdsprache ist dann kein Fach der 13: 8 Fächer → 16 Halbjahre, nichts gestrichen
+    expect(r.einbringung.gestrichen).toHaveLength(0);
+  });
+  it('fachgebunden: M = 390', () => {
+    const e = einst('fortgefuehrt12');
     e.abschluss = 'fachgebunden';
+    expect(berechneAbi(daten(volleKlasse(10, 10), e)).MGesamt).toBe(390);
+  });
+  it('2. Fremdsprache nicht in der 13 belegt: zählt nicht, nichts wird gestrichen', () => {
+    const e = einst('fortgefuehrt12');
+    e.fremdsprache.in13Belegt = false;
     const r = berechneAbi(daten(volleKlasse(10, 10), e));
     expect(r.einbringung.eingebracht).toHaveLength(16);
     expect(r.einbringung.gestrichen).toHaveLength(0);
@@ -175,7 +212,7 @@ describe('Abitur gesamt', () => {
     const f = volleKlasse(10, 10);
     f[0].pruefung = null;
     f[0].pruefungErwartet = 12;
-    const r = berechneAbi(daten(f));
+    const r = berechneAbi(daten(f, einst('unterricht13')));
     expect(r.enthaeltPrognose).toBe(true);
     expect(r.vollstaendig).toBe(true);
   });
@@ -203,6 +240,7 @@ describe('Zielrechner', () => {
     ];
     const e = standardEinstellungen();
     e.abschluss = 'fachgebunden';
+    e.seminar.fest = 10;
     const z = abiZiel(daten(f, e), 2.0);
     expect(z.offenePruefungen).toBe(4);
     expect(z.status).toBe('moeglich');
@@ -230,5 +268,60 @@ describe('Bestehen', () => {
     expect(c.find((x) => x.titel === 'Gesamtergebnisse')!.status).toBe('warnung');
     const c2 = bestehensChecks(daten([fachMit('A', 0, 0), fachMit('B', 2, 2)]));
     expect(c2.find((x) => x.titel === 'Gesamtergebnisse')!.status).toBe('kritisch');
+  });
+});
+
+describe('Gesetzesregeln FOBOSO', () => {
+  it('Werte unter 1,00 werden auf 0 Punkte abgerundet (§ 19 Abs. 6)', () => {
+    expect(rundePunkte(0.99)).toBe(0);
+    expect(rundePunkte(0.5)).toBe(0);
+    expect(rundePunkte(1)).toBe(1);
+    expect(halbjahrAusNoten([sa(0), kl(1)]).punkte).toBe(0);
+  });
+  it('Seminar = (2·Phase + 2·Arbeit + Gespräch) / 5, eine 0 ergibt 0 (§ 17 Abs. 2)', () => {
+    const e = standardEinstellungen();
+    e.seminar = { phase: 11, arbeit: 12, gespraech: 10, fest: null };
+    expect(seminarPunkte(e)).toBe(11); // 56/5 = 11,2
+    e.seminar.gespraech = 0;
+    expect(seminarPunkte(e)).toBe(0);
+    e.seminar = { phase: 11, arbeit: null, gespraech: 10, fest: null };
+    expect(seminarPunkte(e)).toBeNull();
+    e.seminar.fest = 13;
+    expect(seminarPunkte(e)).toBe(13);
+  });
+  it('Prüfung mit mündlicher Prüfung: (2·schriftlich + mündlich) / 3 (§ 35 Abs. 2)', () => {
+    const f = fachMit('E', 10, 10, { pruefungsfach: true, pruefung: 8, muendlichePruefung: true, pruefungMuendlich: 13 });
+    expect(pruefungsErgebnis(f)).toBe(10); // 29/3 = 9,67
+    f.pruefungMuendlich = null;
+    expect(pruefungsErgebnis(f)).toBeNull();
+    expect(pruefungsWert(f)).toEqual({ punkte: 8, prognose: true });
+  });
+  it('gestrichene Halbjahre zählen nicht im Gesamtergebnis (§ 35 Abs. 3)', () => {
+    const f = fachMit('C', 3, 9);
+    expect(gesamtergebnis(f).punkte).toBe(6);
+    expect(gesamtergebnis(f, new Set(['h1'])).punkte).toBe(9);
+    const p = fachMit('D', 3, 9, { pruefungsfach: true, pruefung: 6 });
+    expect(gesamtergebnis(p, new Set(['h1'])).punkte).toBe(7); // (9 + 12)/3
+  });
+  it('0 Punkte in einer Prüfung: nicht bestanden', () => {
+    const f = [fachMit('D', 10, 10, { pruefungsfach: true, pruefung: 0 }), fachMit('X', 10, 10)];
+    expect(bestehensChecks(daten(f)).find((x) => x.titel === 'Prüfungen')!.status).toBe('kritisch');
+  });
+  it('Mindestpunktsumme bei Gesamtergebnissen unter 4', () => {
+    expect(mindestSumme(390, 1)).toBe(130);
+    expect(mindestSumme(390, 2)).toBe(156);
+    expect(mindestSumme(420, 1)).toBe(140);
+    expect(mindestSumme(420, 2)).toBe(168);
+  });
+  it('allgemeine HSR: 12/2 unter 4 Punkten wird erkannt (§ 38 Abs. 2)', () => {
+    const e = standardEinstellungen();
+    e.fremdsprache.h12_1 = 6;
+    e.fremdsprache.h12_2 = 3;
+    const c = bestehensChecks(daten([fachMit('X', 10, 10)], e));
+    expect(c.find((x) => x.titel.startsWith('2. Fremdsprache'))!.status).toBe('kritisch');
+  });
+  it('es gibt keine Prüfung „Note höchstens 4,0“ mehr', () => {
+    const c = bestehensChecks(daten([fachMit('X', 10, 10)]));
+    expect(c.some((x) => x.titel.includes('4,0'))).toBe(false);
   });
 });
