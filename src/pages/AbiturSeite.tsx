@@ -7,6 +7,7 @@ import {
   aktiveFaecher,
   berechneAbi,
   bestehensChecks,
+  formatExakt,
   formatNote,
   formatPunkte,
   halbjahrErgebnis,
@@ -59,11 +60,15 @@ export function AbiturSeite({ daten, update }: { daten: AppDaten; update: Update
           <div className="hero-label">
             Durchschnittsnote {abi.vollstaendig ? '' : '(Hochrechnung aus den bisherigen Ergebnissen)'}
           </div>
-          <div className="hero-wert">{formatNote(abi.note)}</div>
+          <div className="hero-wert">
+            {formatNote(abi.note)}
+            {abi.noteRoh !== null && <span className="hero-exakt">genau {formatExakt(Math.max(1, abi.noteRoh), 3)}</span>}
+          </div>
           <AbiSkala note={abi.note} ziel={ziel} />
           <div className="hero-sub">
             N = 17/3 − 5 · E / M = 17/3 − 5 · {abi.E} / {abi.M || 'M'}
-            {abi.noteRoh !== null && <> = {abi.noteRoh.toLocaleString('de-DE', { maximumFractionDigits: 3 })}</>}
+            {abi.noteRoh !== null && <> = {formatExakt(abi.noteRoh, 3)}</>}
+            {abi.M > 0 && <> · Punkteschnitt Ø {formatExakt((abi.E / abi.M) * 15)}</>}
           </div>
           <p className="formel muted">
             Die Note wird auf eine Nachkommastelle abgeschnitten (nicht gerundet). Werte unter 1,0 ergeben 1,0.
@@ -85,7 +90,7 @@ export function AbiturSeite({ daten, update }: { daten: AppDaten; update: Update
             {z.status === 'sicher' && <>Schon sicher erreicht – egal wie die offenen Leistungen ausfallen.</>}
             {z.status === 'moeglich' && (
               <>
-                Du brauchst im Schnitt <strong>{formatPunkte(z.benoetigterSchnitt, 1)} Punkte</strong> in den offenen Leistungen.
+                Du brauchst im Schnitt <strong>{formatExakt(z.benoetigterSchnitt)} Punkte</strong> in den offenen Leistungen.
               </>
             )}
             {z.status === 'unmoeglich' && <>Leider nicht mehr erreichbar – dafür wären über 15 Punkte im Schnitt nötig.</>}
