@@ -16,6 +16,17 @@ export interface Note {
   titel: string;
   /** ISO-Datum YYYY-MM-DD */
   datum: string;
+  /** Id der Leistungsart (z. B. 'ex', 'kurzarbeit'); fehlt bei alten Daten */
+  typ?: string;
+}
+
+/** Einstellbare Leistungsart, z. B. „Kurzarbeit“ (klein, Gewicht 2) */
+export interface Leistungstyp {
+  id: string;
+  name: string;
+  art: LeistungsArt;
+  /** Standardgewicht innerhalb der kleinen Leistungsnachweise */
+  gewicht: number;
 }
 
 export interface Fach {
@@ -25,44 +36,81 @@ export interface Fach {
   pruefungsfach: boolean;
   /** Halbjahresergebnisse dürfen nicht gestrichen werden */
   pflichtEinbringung: boolean;
-  /** Fach zählt nur für die allgemeine Hochschulreife (2. Fremdsprache) */
+  /** Fach ist die 2. Fremdsprache (Sichtbarkeit/Pflicht hängen von den Einstellungen ab) */
   nurAllgemein: boolean;
   noten: Record<HalbjahrKey, Note[]>;
   /** Offiziell mitgeteiltes Halbjahresergebnis – überschreibt die Berechnung */
   hjFest: Record<HalbjahrKey, number | null>;
-  /** Tatsächliches Ergebnis der Abschlussprüfung */
+  /** Ergebnis der schriftlichen Abiturprüfung */
   pruefung: number | null;
+  /** Es gibt zusätzlich eine mündliche Prüfung (Englisch immer, sonst auf Antrag, § 33 FOBOSO) */
+  muendlichePruefung: boolean;
+  /** Ergebnis der mündlichen Prüfung */
+  pruefungMuendlich: number | null;
   /** Erwartetes Prüfungsergebnis für die Prognose */
   pruefungErwartet: number | null;
+  /** Persönliches Ziel (Halbjahresergebnis in Punkten) für dieses Fach */
+  zielPunkte: number | null;
+}
+
+/** Angekündigte, noch nicht benotete Leistung (Schulaufgabe, Ex, Referat …) */
+export interface Termin {
+  id: string;
+  fachId: string;
+  hj: HalbjahrKey;
+  art: LeistungsArt;
+  titel: string;
+  /** Lokales Datum YYYY-MM-DD */
+  datum: string;
+  /** Id der Leistungsart */
+  typ?: string;
 }
 
 export type Abschluss = 'allgemein' | 'fachgebunden';
 export type Theme = 'system' | 'light' | 'dark';
 
-export interface Zusatzleistung {
-  aktiv: boolean;
-  name: string;
-  faktor: number;
-  punkte: number | null;
+/** Wie die Kenntnisse in der 2. Fremdsprache nachgewiesen werden (§ 38 Abs. 2 FOBOSO) */
+export type FsNachweis = 'unterricht13' | 'fortgefuehrt12' | 'ergaenzungspruefung';
+
+export interface Fremdsprache {
+  nachweis: FsNachweis;
+  /** 2. Fremdsprache wird in der 13 als Fach belegt */
+  in13Belegt: boolean;
+  /** Halbjahresergebnisse aus der 12 (nur bei fortgeführter 2. Fremdsprache) */
+  h12_1: number | null;
+  h12_2: number | null;
+  /** Ergebnis der Ergänzungsprüfung */
+  ergaenzung: number | null;
+}
+
+/** Seminar (§ 17 FOBOSO): (2·Seminarphase + 2·Seminararbeit + Prüfungsgespräch) / 5 */
+export interface Seminar {
+  phase: number | null;
+  arbeit: number | null;
+  gespraech: number | null;
+  /** Offiziell mitgeteilte Seminarpunktzahl – überschreibt die Berechnung */
+  fest: number | null;
 }
 
 export interface Einstellungen {
   abschluss: Abschluss;
-  /** Anzahl einzubringender Halbjahresergebnisse (FOS 13: 16) */
+  /** Fest nach FOBOSO: 16 Halbjahresergebnisse */
   anzahlEinbringen: number;
-  /** Höchstens so viele Halbjahresergebnisse pro Fach dürfen gestrichen werden */
+  /** Fest nach FOBOSO: höchstens 1 Streichung pro Fach */
   maxStreichenProFach: number;
-  /** Wie oft ein Prüfungsergebnis in die Punktsumme eingeht (FOS 13: 2) */
+  /** Fest nach FOBOSO: Prüfungen zählen doppelt */
   pruefungsFaktor: number;
-  /** Optionale zusätzliche Leistung (z. B. Seminar), falls eure Schule sie einrechnet */
-  zusatz: Zusatzleistung;
-  /** Ergänzungsprüfung in der 2. Fremdsprache (nur allgemeine HSR), zählt mit pruefungsFaktor */
-  ergaenzungspruefung: { aktiv: boolean; punkte: number | null };
+  seminar: Seminar;
+  fremdsprache: Fremdsprache;
+  /** Einstellbare Leistungsarten (Ex, Kurzarbeit, Mündlich, Schulaufgabe …) */
+  leistungsarten: Leistungstyp[];
   theme: Theme;
 }
 
 export interface AppDaten {
   version: 1;
   faecher: Fach[];
+  /** Anstehende Leistungen */
+  termine: Termin[];
   einstellungen: Einstellungen;
 }

@@ -1,24 +1,31 @@
 /**
  * Rechenregeln für die bayerische Fachoberschule, Jahrgangsstufe 13
- * (Schulordnung für die Berufliche Oberschule – FOBOSO).
+ * (Schulordnung für die Berufliche Oberschule – FOBOSO, Fassung ab 01.08.2026).
  *
- *  - § 21: Aus den Leistungsnachweisen ohne Schulaufgaben wird ein (nach Umfang
- *    gewichteter) Durchschnittswert gebildet. Dieser Durchschnittswert und jede
- *    einzelne Schulaufgabe des Halbjahres haben gleiches Gewicht. Das
- *    Halbjahresergebnis wird auf ganze Punkte gerundet.
- *  - Anlage 4: Durchschnittsnote N = 17/3 − 5 · E / M (E = erreichte, M = höchstens
- *    erreichbare Punktsumme), auf eine Nachkommastelle ohne Rundung; Werte unter
- *    1,0 werden zu 1,0.
- *  - Einbringung: 16 Halbjahresergebnisse aus 13/1 und 13/2, höchstens eines pro
- *    Fach darf gestrichen werden; Prüfungsergebnisse zählen doppelt.
+ *  - § 21 Abs. 1: Aus den Leistungsnachweisen ohne Schulaufgaben wird ein (nach Umfang
+ *    und Schwierigkeit gewichteter) Durchschnittswert gebildet. Dieser und jede einzelne
+ *    Schulaufgabe haben gleiches Gewicht. Gerundet wird nach § 19 Abs. 6
+ *    (ab ,50 auf, Werte unter 1,00 stets auf 0 Punkte ab).
+ *  - § 35 Abs. 2: Prüfungsergebnis = (2 · schriftlich + mündlich) / 3, falls mündlich geprüft wird.
+ *  - § 35 Abs. 3: Gesamtergebnis eines Fachs aus den eingebrachten Halbjahresergebnissen
+ *    und (bei Prüfungsfächern) dem doppelt gewichteten Prüfungsergebnis.
+ *  - § 35 Abs. 4 und 7: 16 Halbjahresergebnisse aus 13/1 und 13/2 (höchstens eines pro Fach
+ *    gestrichen), Prüfungsergebnisse und Seminar doppelt; bei allgemeiner Hochschulreife über die
+ *    fortgeführte 2. Fremdsprache zusätzlich 12/1 und 12/2, über die Ergänzungsprüfung deren
+ *    doppelte Punktzahl.
+ *  - § 17 Abs. 2: Seminar = (2 · Seminarphase + 2 · Seminararbeit + Prüfungsgespräch) / 5.
+ *  - Anlage 4: Durchschnittsnote N = 17/3 − 5 · E / M, ohne Rundung auf eine Nachkommastelle,
+ *    Werte unter 1 werden 1,0. M = 390 bzw. 420.
+ *  - § 35 Abs. 9, Anlage 4 Nr. 3.2, § 38 Abs. 2: Bestehensregeln.
  */
 import type { AppDaten, Einstellungen, Fach, HalbjahrKey, Note } from './types';
 import { HALBJAHRE } from './types';
 
 const EPS = 1e-9;
 
-/** Kaufmännisch runden (x,5 → aufrunden) */
+/** Rundung nach § 19 Abs. 6 FOBOSO: ab n,50 aufrunden, Werte unter 1,00 stets auf 0 Punkte abrunden */
 export function rundePunkte(x: number): number {
+  if (x < 1 - EPS) return 0;
   return Math.floor(x + 0.5 + EPS);
 }
 
@@ -37,7 +44,7 @@ export function formatNote(x: number | null | undefined): string {
   return x.toLocaleString('de-DE', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 }
 
-/** Punkte → klassische Note (1 bis 6) mit Tendenz, z. B. 11 → "2+" */
+/** Punkte → klassische Note (1 bis 6) mit Tendenz, z. B. 11 → "2" (§ 19 Abs. 1) */
 export function punkteZuNote(p: number): string {
   const r = rundePunkte(p);
   if (r <= 0) return '6';
@@ -89,21 +96,55 @@ export function halbjahrErgebnis(fach: Fach, hj: HalbjahrKey): HalbjahrErgebnis 
   return { ...basis, fest: false };
 }
 
-/** Prüfungswert für die Berechnung: tatsächliches Ergebnis, sonst erwartetes */
-export function pruefungsWert(fach: Fach): { punkte: number | null; prognose: boolean } {
-  if (fach.pruefung !== null && fach.pruefung !== undefined) return { punkte: fach.pruefung, prognose: false };
-  if (fach.pruefungErwartet !== null && fach.pruefungErwartet !== undefined)
-    return { punkte: fach.pruefungErwartet, prognose: true };
-  return { punkte: null, prognose: false };
+/** Tatsächliches Prüfungsergebnis (§ 35 Abs. 2), null solange nicht alle Teile vorliegen */
+export function pruefungsErgebnis(fach: Fach): number | null {
+  if (fach.pruefung === null) return null;
+  if (!fach.muendlichePruefung) return fach.pruefung;
+  if (fach.pruefungMuendlich === null) return null;
+  return rundePunkte((2 * fach.pruefung + fach.pruefungMuendlich) / 3);
 }
 
 /**
- * Gesamtergebnis eines Fachs (für die Bestehensregeln):
- * Prüfungsfach: (13/1 + 13/2 + 2 × Prüfung) / 4, sonst (13/1 + 13/2) / 2, jeweils gerundet.
+ * Prüfungswert für die Berechnung: tatsächliches Ergebnis, sonst das erwartete,
+ * sonst (falls nur die mündliche Prüfung fehlt) das schriftliche Ergebnis als Schätzung.
  */
-export function gesamtergebnis(fach: Fach): { roh: number | null; punkte: number | null } {
+export function pruefungsWert(fach: Fach): { punkte: number | null; prognose: boolean } {
+  const echt = pruefungsErgebnis(fach);
+  if (echt !== null) return { punkte: echt, prognose: false };
+  if (fach.pruefungErwartet !== null && fach.pruefungErwartet !== undefined)
+    return { punkte: fach.pruefungErwartet, prognose: true };
+  if (fach.pruefung !== null) return { punkte: fach.pruefung, prognose: true };
+  return { punkte: null, prognose: false };
+}
+
+/** Seminarpunktzahl nach § 17 Abs. 2 (eine Teilleistung mit 0 Punkten → 0 Punkte) */
+export function seminarPunkte(e: Einstellungen): number | null {
+  const s = e.seminar;
+  if (s.fest !== null) return s.fest;
+  if (s.phase === null || s.arbeit === null || s.gespraech === null) return null;
+  if (s.phase === 0 || s.arbeit === 0 || s.gespraech === 0) return 0;
+  return rundePunkte((2 * s.phase + 2 * s.arbeit + s.gespraech) / 5);
+}
+
+/** Wird die 2. Fremdsprache in der 13 als Fach geführt? */
+export function fsIn13(e: Einstellungen): boolean {
+  return e.fremdsprache.nachweis === 'unterricht13' || e.fremdsprache.in13Belegt;
+}
+
+/** Fächer der Jahrgangsstufe 13, die angezeigt und eingebracht werden */
+export function aktiveFaecher(daten: AppDaten): Fach[] {
+  return daten.faecher.filter((f) => !f.nurAllgemein || fsIn13(daten.einstellungen));
+}
+
+/**
+ * Gesamtergebnis eines Fachs (§ 35 Abs. 3) aus den eingebrachten Halbjahresergebnissen:
+ * Prüfungsfach: (13/1 + 13/2 + 2 × Prüfung) / 4, sonst Schnitt der Halbjahre; gestrichene
+ * Halbjahre zählen nicht mit.
+ */
+export function gesamtergebnis(fach: Fach, gestrichen: ReadonlySet<HalbjahrKey> = new Set()): { roh: number | null; punkte: number | null } {
   const werte: { p: number; g: number }[] = [];
   for (const hj of HALBJAHRE) {
+    if (gestrichen.has(hj)) continue;
     const e = halbjahrErgebnis(fach, hj).punkte;
     if (e !== null) werte.push({ p: e, g: 1 });
   }
@@ -115,11 +156,6 @@ export function gesamtergebnis(fach: Fach): { roh: number | null; punkte: number
   if (g === 0) return { roh: null, punkte: null };
   const roh = werte.reduce((s, w) => s + w.p * w.g, 0) / g;
   return { roh, punkte: rundePunkte(roh) };
-}
-
-/** Fächer, die für den gewählten Abschluss zählen */
-export function aktiveFaecher(daten: AppDaten): Fach[] {
-  return daten.faecher.filter((f) => !(f.nurAllgemein && daten.einstellungen.abschluss !== 'allgemein'));
 }
 
 export interface Slot {
@@ -136,6 +172,10 @@ export interface Einbringung {
   fehlend: number;
   /** Wie viele Ergebnisse insgesamt gestrichen werden dürfen */
   streichbar: number;
+}
+
+export function istPflicht(f: Fach, e: Einstellungen): boolean {
+  return f.pflichtEinbringung || (f.nurAllgemein && e.abschluss === 'allgemein' && e.fremdsprache.nachweis === 'unterricht13');
 }
 
 /**
@@ -180,8 +220,15 @@ export function berechneEinbringung(faecher: Fach[], e: Einstellungen): Einbring
   return { eingebracht, gestrichen, fehlend, streichbar };
 }
 
-export function istPflicht(f: Fach, e: Einstellungen): boolean {
-  return f.pflichtEinbringung || (f.nurAllgemein && e.abschluss === 'allgemein');
+/** Gestrichene Halbjahre je Fach (für Gesamtergebnisse) */
+export function gestrichenProFach(einbringung: Einbringung): Map<string, Set<HalbjahrKey>> {
+  const m = new Map<string, Set<HalbjahrKey>>();
+  for (const s of einbringung.gestrichen) {
+    const set = m.get(s.fachId) ?? new Set<HalbjahrKey>();
+    set.add(s.hj);
+    m.set(s.fachId, set);
+  }
+  return m;
 }
 
 export interface AbiPosten {
@@ -191,15 +238,51 @@ export interface AbiPosten {
   prognose: boolean;
 }
 
+/** Ein Bestandteil des Abschlussergebnisses außer den 16 Halbjahresergebnissen */
+interface Bestandteil {
+  name: string;
+  faktor: number;
+  /** tatsächlicher Wert */
+  echt: number | null;
+  /** Wert für die Prognose (tatsächlich oder erwartet) */
+  wert: number | null;
+  prognose: boolean;
+  fachId?: string;
+  istPruefung: boolean;
+}
+
+function bestandteile(daten: AppDaten): Bestandteil[] {
+  const e = daten.einstellungen;
+  const liste: Bestandteil[] = [];
+  for (const f of aktiveFaecher(daten)) {
+    if (!f.pruefungsfach) continue;
+    const pw = pruefungsWert(f);
+    liste.push({ name: f.name, faktor: e.pruefungsFaktor, echt: pruefungsErgebnis(f), wert: pw.punkte, prognose: pw.prognose, fachId: f.id, istPruefung: true });
+  }
+  const sem = seminarPunkte(e);
+  liste.push({ name: 'Seminar', faktor: 2, echt: sem, wert: sem, prognose: false, istPruefung: false });
+  if (e.abschluss === 'allgemein') {
+    const fs = e.fremdsprache;
+    if (fs.nachweis === 'fortgefuehrt12') {
+      liste.push({ name: '2. Fremdsprache 12/1', faktor: 1, echt: fs.h12_1, wert: fs.h12_1, prognose: false, istPruefung: false });
+      liste.push({ name: '2. Fremdsprache 12/2', faktor: 1, echt: fs.h12_2, wert: fs.h12_2, prognose: false, istPruefung: false });
+    } else if (fs.nachweis === 'ergaenzungspruefung') {
+      liste.push({ name: 'Ergänzungsprüfung 2. Fremdsprache', faktor: 2, echt: fs.ergaenzung, wert: fs.ergaenzung, prognose: false, istPruefung: false });
+    }
+  }
+  return liste;
+}
+
 export interface AbiErgebnis {
   einbringung: Einbringung;
   pruefungen: (AbiPosten & { fachId: string })[];
+  /** Seminar, 2. Fremdsprache aus der 12 bzw. Ergänzungsprüfung */
   extras: AbiPosten[];
   /** erreichte Punktsumme (bisher bekannte Teile) */
   E: number;
   /** höchstmögliche Punktsumme der bisher bekannten Teile */
   M: number;
-  /** höchstmögliche Punktsumme bei vollständigen Daten */
+  /** höchstmögliche Punktsumme bei vollständigen Daten (390 bzw. 420) */
   MGesamt: number;
   /** Ungerundete Durchschnittsnote */
   noteRoh: number | null;
@@ -207,8 +290,9 @@ export interface AbiErgebnis {
   note: number | null;
   vollstaendig: boolean;
   enthaeltPrognose: boolean;
-  /** Fehlende Prüfungen (Fachnamen) */
+  /** Noch fehlende Bestandteile (Namen) */
   fehlendePruefungen: string[];
+  fehlendeExtras: string[];
 }
 
 export function noteAusPunkten(E: number, M: number): { roh: number; note: number } | null {
@@ -222,44 +306,32 @@ export function berechneAbi(daten: AppDaten): AbiErgebnis {
   const e = daten.einstellungen;
   const faecher = aktiveFaecher(daten);
   const einbringung = berechneEinbringung(faecher, e);
+  const teile = bestandteile(daten);
 
   const pruefungen: AbiErgebnis['pruefungen'] = [];
-  const fehlendePruefungen: string[] = [];
-  let anzahlPruefungsfaecher = 0;
-  for (const f of faecher) {
-    if (!f.pruefungsfach) continue;
-    anzahlPruefungsfaecher++;
-    const pw = pruefungsWert(f);
-    if (pw.punkte === null) fehlendePruefungen.push(f.name);
-    else pruefungen.push({ fachId: f.id, name: f.name, punkte: pw.punkte, faktor: e.pruefungsFaktor, prognose: pw.prognose });
-  }
-
   const extras: AbiPosten[] = [];
-  let extraMax = 0;
-  let extrasFehlend = false;
-  if (e.zusatz.aktiv) {
-    extraMax += 15 * e.zusatz.faktor;
-    if (e.zusatz.punkte !== null) extras.push({ name: e.zusatz.name, punkte: e.zusatz.punkte, faktor: e.zusatz.faktor, prognose: false });
-    else extrasFehlend = true;
-  }
-  if (e.abschluss === 'allgemein' && e.ergaenzungspruefung.aktiv) {
-    extraMax += 15 * e.pruefungsFaktor;
-    if (e.ergaenzungspruefung.punkte !== null)
-      extras.push({ name: 'Ergänzungsprüfung 2. Fremdsprache', punkte: e.ergaenzungspruefung.punkte, faktor: e.pruefungsFaktor, prognose: false });
-    else extrasFehlend = true;
+  const fehlendePruefungen: string[] = [];
+  const fehlendeExtras: string[] = [];
+  for (const t of teile) {
+    if (t.wert === null) {
+      (t.istPruefung ? fehlendePruefungen : fehlendeExtras).push(t.name);
+      continue;
+    }
+    const posten = { name: t.name, punkte: t.wert, faktor: t.faktor, prognose: t.prognose };
+    if (t.istPruefung) pruefungen.push({ ...posten, fachId: t.fachId! });
+    else extras.push(posten);
   }
 
   const summe = (xs: { punkte: number; faktor: number }[]) => xs.reduce((s, x) => s + x.punkte * x.faktor, 0);
-  const E =
-    einbringung.eingebracht.reduce((s, x) => s + x.punkte, 0) + summe(pruefungen) + summe(extras);
+  const E = einbringung.eingebracht.reduce((s, x) => s + x.punkte, 0) + summe(pruefungen) + summe(extras);
   const M =
     15 * einbringung.eingebracht.length +
     pruefungen.reduce((s, x) => s + 15 * x.faktor, 0) +
     extras.reduce((s, x) => s + 15 * x.faktor, 0);
-  const MGesamt = 15 * e.anzahlEinbringen + 15 * e.pruefungsFaktor * anzahlPruefungsfaecher + extraMax;
+  const MGesamt = 15 * e.anzahlEinbringen + teile.reduce((s, t) => s + 15 * t.faktor, 0);
 
   const n = noteAusPunkten(E, M);
-  const vollstaendig = einbringung.fehlend === 0 && fehlendePruefungen.length === 0 && !extrasFehlend;
+  const vollstaendig = einbringung.fehlend === 0 && fehlendePruefungen.length === 0 && fehlendeExtras.length === 0;
   const enthaeltPrognose = pruefungen.some((p) => p.prognose);
   return {
     einbringung,
@@ -273,6 +345,7 @@ export function berechneAbi(daten: AppDaten): AbiErgebnis {
     vollstaendig,
     enthaeltPrognose,
     fehlendePruefungen,
+    fehlendeExtras,
   };
 }
 
@@ -295,63 +368,33 @@ export interface AbiZiel {
 
 /**
  * Welcher Punkteschnitt wird in allen noch offenen Leistungen (fehlende
- * Halbjahresergebnisse, Prüfungen ohne Ergebnis, offene Zusatzleistungen) gebraucht,
+ * Halbjahresergebnisse, Prüfungen ohne Ergebnis, Seminar, …) gebraucht,
  * um die Zielnote zu erreichen? Erwartete Prüfungsergebnisse gelten hier als offen.
  */
 export function abiZiel(daten: AppDaten, ziel: number): AbiZiel {
   const e = daten.einstellungen;
-  const faecher = aktiveFaecher(daten);
-  const einbringung = berechneEinbringung(faecher, e);
+  const einbringung = berechneEinbringung(aktiveFaecher(daten), e);
+  const teile = bestandteile(daten);
 
-  // Bei vollständigen Halbjahren steht die Einbringung fest; sonst: offene Plätze
-  const eingebrachtSumme = einbringung.eingebracht.reduce((s, x) => s + x.punkte, 0);
+  let bekannt = einbringung.eingebracht.reduce((s, x) => s + x.punkte, 0);
   const offeneHalbjahre = Math.max(0, e.anzahlEinbringen - einbringung.eingebracht.length);
-
-  let bekannt = eingebrachtSumme;
   let offeneGewichte = offeneHalbjahre;
   let offenePruefungen = 0;
-  for (const f of faecher) {
-    if (!f.pruefungsfach) continue;
-    if (f.pruefung !== null) bekannt += f.pruefung * e.pruefungsFaktor;
-    else {
-      offenePruefungen++;
-      offeneGewichte += e.pruefungsFaktor;
-    }
-  }
   let offeneExtras = 0;
-  if (e.zusatz.aktiv) {
-    if (e.zusatz.punkte !== null) bekannt += e.zusatz.punkte * e.zusatz.faktor;
+  for (const t of teile) {
+    if (t.echt !== null) bekannt += t.echt * t.faktor;
     else {
-      offeneExtras++;
-      offeneGewichte += e.zusatz.faktor;
+      offeneGewichte += t.faktor;
+      if (t.istPruefung) offenePruefungen++;
+      else offeneExtras++;
     }
   }
-  if (e.abschluss === 'allgemein' && e.ergaenzungspruefung.aktiv) {
-    if (e.ergaenzungspruefung.punkte !== null) bekannt += e.ergaenzungspruefung.punkte * e.pruefungsFaktor;
-    else {
-      offeneExtras++;
-      offeneGewichte += e.pruefungsFaktor;
-    }
-  }
-
-  const anzahlPruef = faecher.filter((f) => f.pruefungsfach).length;
-  const M =
-    15 * e.anzahlEinbringen +
-    15 * e.pruefungsFaktor * anzahlPruef +
-    (e.zusatz.aktiv ? 15 * e.zusatz.faktor : 0) +
-    (e.abschluss === 'allgemein' && e.ergaenzungspruefung.aktiv ? 15 * e.pruefungsFaktor : 0);
+  const M = 15 * e.anzahlEinbringen + teile.reduce((s, t) => s + 15 * t.faktor, 0);
   const minE = minPunktsummeFuerNote(ziel, M);
   const rest = minE - bekannt;
 
   if (offeneGewichte === 0) {
-    return {
-      status: rest <= 0 ? 'fertig-erreicht' : 'fertig-verfehlt',
-      benoetigterSchnitt: null,
-      offeneHalbjahre,
-      offenePruefungen,
-      offeneExtras,
-      minE,
-    };
+    return { status: rest <= 0 ? 'fertig-erreicht' : 'fertig-verfehlt', benoetigterSchnitt: null, offeneHalbjahre, offenePruefungen, offeneExtras, minE };
   }
   const schnitt = rest / offeneGewichte;
   return {
@@ -382,6 +425,34 @@ export function fachZiel(noten: Note[], ziel: number, art: Note['art'], gewicht 
   return { status: 'unmoeglich', benoetigt: null };
 }
 
+/** Gesamtergebnis der 2. Fremdsprache „unter Berücksichtigung aller Halbjahresergebnisse“ (§ 38 Abs. 2) */
+export function fsGesamtergebnis(daten: AppDaten): number | null {
+  const e = daten.einstellungen;
+  const werte: number[] = [];
+  if (e.fremdsprache.nachweis === 'fortgefuehrt12') {
+    if (e.fremdsprache.h12_1 !== null) werte.push(e.fremdsprache.h12_1);
+    if (e.fremdsprache.h12_2 !== null) werte.push(e.fremdsprache.h12_2);
+  }
+  if (fsIn13(e)) {
+    const fs = daten.faecher.find((f) => f.nurAllgemein);
+    if (fs) for (const hj of HALBJAHRE) {
+      const p = halbjahrErgebnis(fs, hj).punkte;
+      if (p !== null) werte.push(p);
+    }
+  }
+  if (!werte.length) return null;
+  return rundePunkte(werte.reduce((a, b) => a + b, 0) / werte.length);
+}
+
+/** Mindestpunktsumme bei einem bzw. zwei Gesamtergebnissen unter 4 Punkten */
+export function mindestSumme(MGesamt: number, anzahlUnter4: number): number {
+  if (anzahlUnter4 <= 0) return 0;
+  // M = 420: 140 / 168 (§ 35 Abs. 9 und Anlage 4 übereinstimmend).
+  // M = 390: § 35 Abs. 9 nennt 125 / 150, Anlage 4 Nr. 3.2 nennt 130 / 156 → strengerer Wert.
+  if (MGesamt >= 420) return anzahlUnter4 === 1 ? 140 : 168;
+  return anzahlUnter4 === 1 ? 130 : 156;
+}
+
 export type PruefStatus = 'ok' | 'warnung' | 'kritisch' | 'offen';
 
 export interface BestehensCheck {
@@ -390,40 +461,37 @@ export interface BestehensCheck {
   text: string;
 }
 
-/**
- * Vereinfachte Bestehensregeln (ohne Gewähr):
- *  - höchstens 2 Prüfungsergebnisse unter 4 Punkten; bei einer 0 darf kein weiteres unter 4 liegen
- *  - höchstens 2 Gesamtergebnisse unter 4 Punkten; 0 Punkte zählen doppelt
- *  - Durchschnittsnote höchstens 4,0
- */
+/** Bestehensregeln nach § 35 Abs. 9, Anlage 4 Nr. 3.2 und § 38 Abs. 2 FOBOSO (ohne Gewähr) */
 export function bestehensChecks(daten: AppDaten): BestehensCheck[] {
+  const e = daten.einstellungen;
   const faecher = aktiveFaecher(daten);
+  const abi = berechneAbi(daten);
+  const gestrichen = gestrichenProFach(abi.einbringung);
   const checks: BestehensCheck[] = [];
 
+  // 1. Prüfungen: höchstens 2 unter 4 Punkten, keine mit 0 Punkten
   const pr = faecher.filter((f) => f.pruefungsfach).map((f) => ({ f, w: pruefungsWert(f).punkte }));
   const prBekannt = pr.filter((x) => x.w !== null) as { f: Fach; w: number }[];
   const prUnter4 = prBekannt.filter((x) => x.w < 4);
   const prNull = prBekannt.filter((x) => x.w === 0);
-  let prStatus: PruefStatus;
-  if (prBekannt.length === 0) prStatus = 'offen';
-  else if (prUnter4.length > 2 || (prNull.length > 0 && prUnter4.length > 1)) prStatus = 'kritisch';
-  else if (prUnter4.length > 0) prStatus = 'warnung';
-  else prStatus = 'ok';
   checks.push({
     titel: 'Prüfungen',
-    status: prStatus,
+    status: prBekannt.length === 0 ? 'offen' : prNull.length > 0 || prUnter4.length > 2 ? 'kritisch' : prUnter4.length > 0 ? 'warnung' : 'ok',
     text:
       prBekannt.length === 0
         ? 'Noch keine (erwarteten) Prüfungsergebnisse eingetragen.'
-        : `${prUnter4.length} von höchstens 2 Prüfungsergebnissen unter 4 Punkten` +
-          (prUnter4.length ? ` (${prUnter4.map((x) => x.f.name).join(', ')})` : '') +
-          (prNull.length ? '. Bei 0 Punkten darf kein weiteres unter 4 liegen.' : '.'),
+        : prNull.length > 0
+          ? `0 Punkte in ${prNull.map((x) => x.f.name).join(', ')} – damit ist das Abitur nicht bestanden.`
+          : `${prUnter4.length} von höchstens 2 Prüfungsergebnissen unter 4 Punkten` +
+            (prUnter4.length ? ` (${prUnter4.map((x) => x.f.name).join(', ')})` : '') +
+            '. Keine Prüfung darf 0 Punkte haben.',
   });
 
-  const ge = faecher.map((f) => ({ f, g: gesamtergebnis(f).punkte })).filter((x) => x.g !== null) as {
-    f: Fach;
-    g: number;
-  }[];
+  // 2. Gesamtergebnisse (inkl. Seminar): höchstens 2 unter 4 Punkten, 0 Punkte zählen doppelt
+  const ge = faecher
+    .map((f) => ({ name: f.name, g: gesamtergebnis(f, gestrichen.get(f.id)).punkte }))
+    .concat([{ name: 'Seminar', g: seminarPunkte(e) }])
+    .filter((x): x is { name: string; g: number } => x.g !== null);
   const geUnter4 = ge.filter((x) => x.g < 4);
   const geZaehler = geUnter4.reduce((s, x) => s + (x.g === 0 ? 2 : 1), 0);
   checks.push({
@@ -433,17 +501,41 @@ export function bestehensChecks(daten: AppDaten): BestehensCheck[] {
       ge.length === 0
         ? 'Noch keine Noten eingetragen.'
         : `${geZaehler} von höchstens 2 Gesamtergebnissen unter 4 Punkten (0 Punkte zählen doppelt)` +
-          (geUnter4.length ? `: ${geUnter4.map((x) => `${x.f.name} (${x.g})`).join(', ')}` : ''),
+          (geUnter4.length ? `: ${geUnter4.map((x) => `${x.name} (${x.g})`).join(', ')}` : '.'),
   });
 
-  const abi = berechneAbi(daten);
-  checks.push({
-    titel: 'Durchschnittsnote',
-    status: abi.note === null ? 'offen' : abi.note > 4 ? 'kritisch' : abi.note > 3.7 ? 'warnung' : 'ok',
-    text:
-      abi.note === null
-        ? 'Noch nicht berechenbar.'
-        : `Aktuell ${formatNote(abi.note)} (muss mindestens 4,0 sein).`,
-  });
+  // 3. Mindestpunktsumme bei Gesamtergebnissen unter 4 Punkten
+  if (geZaehler > 0 && geZaehler <= 2) {
+    const min = mindestSumme(abi.MGesamt, geZaehler);
+    const hochgerechnet = abi.M > 0 ? (abi.E * abi.MGesamt) / abi.M : 0;
+    const wert = abi.vollstaendig ? abi.E : hochgerechnet;
+    checks.push({
+      titel: 'Mindestpunktzahl',
+      status: wert >= min ? (abi.vollstaendig ? 'ok' : 'warnung') : 'kritisch',
+      text: `Bei ${geZaehler} Gesamtergebnis${geZaehler > 1 ? 'sen' : ''} unter 4 Punkten brauchst du mindestens ${min} von ${abi.MGesamt} Punkten. ${
+        abi.vollstaendig ? `Du hast ${formatPunkte(abi.E)}.` : `Hochgerechnet: ${formatPunkte(hochgerechnet, 0)}.`
+      }`,
+    });
+  }
+
+  // 4. Allgemeine Hochschulreife: Mindestleistungen in der 2. Fremdsprache (§ 38 Abs. 2 Satz 3)
+  if (e.abschluss === 'allgemein') {
+    const fs = e.fremdsprache;
+    const fach = daten.faecher.find((f) => f.nurAllgemein);
+    const teil: { name: string; wert: number | null }[] = [];
+    if (fs.nachweis === 'fortgefuehrt12') teil.push({ name: '12/2', wert: fs.h12_2 });
+    if (fs.nachweis === 'unterricht13') teil.push({ name: '13/2', wert: fach ? halbjahrErgebnis(fach, 'h2').punkte : null });
+    if (fs.nachweis === 'ergaenzungspruefung') teil.push({ name: 'Ergänzungsprüfung', wert: fs.ergaenzung });
+    else teil.push({ name: 'Gesamtergebnis', wert: fsGesamtergebnis(daten) });
+    const bekannt = teil.filter((t) => t.wert !== null) as { name: string; wert: number }[];
+    const zuWenig = bekannt.filter((t) => t.wert < 4);
+    checks.push({
+      titel: '2. Fremdsprache (allgemeine HSR)',
+      status: zuWenig.length ? 'kritisch' : bekannt.length < teil.length ? 'offen' : 'ok',
+      text: zuWenig.length
+        ? `Unter 4 Punkten: ${zuWenig.map((t) => `${t.name} (${t.wert})`).join(', ')} – dann gibt es nur die fachgebundene Hochschulreife.`
+        : `Mindestens 4 Punkte nötig in: ${teil.map((t) => `${t.name}${t.wert !== null ? ` (${t.wert})` : ''}`).join(', ')}.`,
+    });
+  }
   return checks;
 }

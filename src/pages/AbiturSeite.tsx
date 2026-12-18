@@ -11,7 +11,9 @@ import {
   formatPunkte,
   halbjahrErgebnis,
   istPflicht,
+  pruefungsErgebnis,
   punkteZuNote,
+  seminarPunkte,
 } from '../lib/calc';
 import type { AppDaten } from '../lib/types';
 import { HALBJAHRE } from '../lib/types';
@@ -46,7 +48,12 @@ export function AbiturSeite({ daten, update }: { daten: AppDaten; update: Update
 
   return (
     <div className="stack">
-      <h1>Abitur</h1>
+      <div className="seitenkopf-zeile">
+        <h1>Abitur</h1>
+        <a className="btn btn-sekundaer btn-klein" href="#/druck">
+          ⎙ Zeugnisansicht
+        </a>
+      </div>
       <div className="hero-grid">
         <Card className="hero">
           <div className="hero-label">
@@ -127,7 +134,7 @@ export function AbiturSeite({ daten, update }: { daten: AppDaten; update: Update
         <p className="muted">
           {e.anzahlEinbringen} Halbjahresergebnisse werden eingebracht. Automatisch gestrichen werden die schwächsten – höchstens{' '}
           {e.maxStreichenProFach} pro Fach, nie in Pflichtfächern
-          {e.abschluss === 'allgemein' && ' (die 2. Fremdsprache muss für die allgemeine Hochschulreife eingebracht werden)'}.
+          {e.abschluss === 'allgemein' && e.fremdsprache.nachweis === 'unterricht13' && ' (die 2. Fremdsprache muss für die allgemeine Hochschulreife eingebracht werden)'}.
         </p>
         <div className="tabelle-wrap">
           <table className="tabelle">
@@ -156,7 +163,7 @@ export function AbiturSeite({ daten, update }: { daten: AppDaten; update: Update
             <tfoot>
               <tr>
                 <th scope="row">Eingebracht</th>
-                <td className="num" colSpan={2}>
+                <td className="fuss-text" colSpan={2}>
                   {abi.einbringung.eingebracht.length} Ergebnisse · {hjSumme} Punkte
                   {abi.einbringung.fehlend > 0 && <> · {abi.einbringung.fehlend} fehlen noch</>}
                 </td>
@@ -170,57 +177,88 @@ export function AbiturSeite({ daten, update }: { daten: AppDaten; update: Update
         <ul className="pruef-liste">
           {faecher
             .filter((f) => f.pruefungsfach)
-            .map((f) => (
-              <li key={f.id}>
-                <span className="pruef-name">{f.name}</span>
-                <label className="feld">
-                  <span>Ergebnis</span>
-                  <PunkteSelect
-                    leer="offen"
-                    value={f.pruefung}
-                    onChange={(v) => update((d) => (d.faecher.find((x) => x.id === f.id)!.pruefung = v))}
-                  />
-                </label>
-                <label className="feld">
-                  <span>Erwartet</span>
-                  <PunkteSelect
-                    leer="–"
-                    value={f.pruefungErwartet}
-                    onChange={(v) => update((d) => (d.faecher.find((x) => x.id === f.id)!.pruefungErwartet = v))}
-                  />
-                </label>
-              </li>
-            ))}
-          {e.zusatz.aktiv && (
+            .map((f) => {
+              const setze = (fn: (x: (typeof daten.faecher)[number]) => void) =>
+                update((d) => fn(d.faecher.find((x) => x.id === f.id)!));
+              const erg = pruefungsErgebnis(f);
+              return (
+                <li key={f.id}>
+                  <span className="pruef-name">
+                    {f.name} <small className="muted">×{formatPunkte(e.pruefungsFaktor)}</small>
+                    {erg !== null && f.muendlichePruefung && (
+                      <small className="pruef-erg">
+                        → {erg} Punkte
+                      </small>
+                    )}
+                  </span>
+                  <label className="feld">
+                    <span>Schriftlich</span>
+                    <PunkteSelect leer="offen" value={f.pruefung} onChange={(v) => setze((x) => (x.pruefung = v))} />
+                  </label>
+                  {f.muendlichePruefung && (
+                    <label className="feld">
+                      <span>Mündlich</span>
+                      <PunkteSelect leer="offen" value={f.pruefungMuendlich} onChange={(v) => setze((x) => (x.pruefungMuendlich = v))} />
+                    </label>
+                  )}
+                  <label className="feld">
+                    <span>Erwartet</span>
+                    <PunkteSelect leer="–" value={f.pruefungErwartet} onChange={(v) => setze((x) => (x.pruefungErwartet = v))} />
+                  </label>
+                  <label className="check pruef-art">
+                    <input type="checkbox" checked={f.muendlichePruefung} onChange={(ev) => setze((x) => (x.muendlichePruefung = ev.target.checked))} />
+                    mit mündlicher Prüfung
+                  </label>
+                </li>
+              );
+            })}
+          <li>
+            <span className="pruef-name">
+              Seminar <small className="muted">×2</small>
+            </span>
+            <label className="feld">
+              <span>Endpunktzahl</span>
+              <PunkteSelect
+                leer={seminarPunkte(e) === null ? 'offen' : `berechnet: ${seminarPunkte(e)}`}
+                value={e.seminar.fest}
+                onChange={(v) => update((d) => (d.einstellungen.seminar.fest = v))}
+              />
+            </label>
+            <a className="klein-text" href="#/einstellungen">
+              Teilleistungen eintragen
+            </a>
+          </li>
+          {e.abschluss === 'allgemein' && e.fremdsprache.nachweis === 'fortgefuehrt12' && (
             <li>
               <span className="pruef-name">
-                {e.zusatz.name} <small className="muted">×{formatPunkte(e.zusatz.faktor)}</small>
+                2. Fremdsprache aus der 12 <small className="muted">je ×1</small>
               </span>
               <label className="feld">
-                <span>Ergebnis</span>
-                <PunkteSelect leer="offen" value={e.zusatz.punkte} onChange={(v) => update((d) => (d.einstellungen.zusatz.punkte = v))} />
+                <span>12/1</span>
+                <PunkteSelect leer="offen" value={e.fremdsprache.h12_1} onChange={(v) => update((d) => (d.einstellungen.fremdsprache.h12_1 = v))} />
+              </label>
+              <label className="feld">
+                <span>12/2</span>
+                <PunkteSelect leer="offen" value={e.fremdsprache.h12_2} onChange={(v) => update((d) => (d.einstellungen.fremdsprache.h12_2 = v))} />
               </label>
             </li>
           )}
-          {e.abschluss === 'allgemein' && e.ergaenzungspruefung.aktiv && (
+          {e.abschluss === 'allgemein' && e.fremdsprache.nachweis === 'ergaenzungspruefung' && (
             <li>
               <span className="pruef-name">
-                Ergänzungsprüfung 2. FS <small className="muted">×{formatPunkte(e.pruefungsFaktor)}</small>
+                Ergänzungsprüfung 2. Fremdsprache <small className="muted">×2</small>
               </span>
               <label className="feld">
                 <span>Ergebnis</span>
-                <PunkteSelect
-                  leer="offen"
-                  value={e.ergaenzungspruefung.punkte}
-                  onChange={(v) => update((d) => (d.einstellungen.ergaenzungspruefung.punkte = v))}
-                />
+                <PunkteSelect leer="offen" value={e.fremdsprache.ergaenzung} onChange={(v) => update((d) => (d.einstellungen.fremdsprache.ergaenzung = v))} />
               </label>
             </li>
           )}
         </ul>
         <p className="muted">
-          Prüfungen zählen {formatPunkte(e.pruefungsFaktor)}-fach. Zusatzleistungen (z. B. Seminar) und die Ergänzungsprüfung kannst du
-          in den <a href="#/einstellungen">Einstellungen</a> aktivieren, falls deine Schule sie einrechnet.
+          Prüfungsergebnis mit mündlicher Prüfung = (2 × schriftlich + mündlich) ÷ 3, in Englisch ist die mündliche Prüfung Pflicht
+          (§ 35 Abs. 2 FOBOSO). „Erwartet“ wird nur für die Prognose verwendet. Wie die 2. Fremdsprache zählt, stellst du in den{' '}
+          <a href="#/einstellungen">Einstellungen</a> ein.
         </p>
       </Card>
 
@@ -272,6 +310,7 @@ export function AbiturSeite({ daten, update }: { daten: AppDaten; update: Update
           <p className="muted">
             Bei vollständigen Daten ist M = {abi.MGesamt}.
             {abi.fehlendePruefungen.length > 0 && <> Noch ohne Prüfungsergebnis: {abi.fehlendePruefungen.join(', ')}.</>}
+            {abi.fehlendeExtras.length > 0 && <> Noch offen: {abi.fehlendeExtras.join(', ')}.</>}
           </p>
         )}
       </Card>
@@ -289,8 +328,8 @@ export function AbiturSeite({ daten, update }: { daten: AppDaten; update: Update
           ))}
         </ul>
         <p className="hinweis">
-          Vereinfachte Darstellung der Regeln aus § 35 FOBOSO (u. a. Mindestpunktzahlen sind nicht berücksichtigt). Ohne Gewähr –
-          im Zweifel bei deiner Schule nachfragen.
+          Nach § 35 Abs. 9, Anlage 4 und § 38 FOBOSO. Bei den Mindestpunktzahlen widersprechen sich § 35 (125/150) und Anlage 4
+          (130/156) für 390 Punkte, hier gilt der strengere Wert. Ohne Gewähr – im Zweifel bei deiner Schule nachfragen.
         </p>
       </Card>
 
