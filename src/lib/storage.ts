@@ -122,5 +122,7 @@ export function exportiereCsv(d: AppDaten): string {
       }
     }
   }
-  return zeilen.map((z) => z.map((c) => `"${c.replace(/"/g, '""')}"`).join(';')).join('\r\n');
+  // Zellen, die mit = + - @ beginnen, würde Excel als Formel ausführen → mit ' entschärfen
+  const zelle = (c: string) => (/^[=+\-@\t\r]/.test(c) ? `'${c}` : c);
+  return zeilen.map((z) => z.map((c) => `"${zelle(c).replace(/"/g, '""')}"`).join(';')).join('\r\n');
 }

@@ -1,10 +1,27 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 
 /**
  * Leichtgewichtige SVG-Diagramme (ohne Bibliothek).
  * Farben kommen aus CSS-Variablen (--series-1, --series-2 …), damit Hell/Dunkel stimmt.
  */
+
+/** Misst die tatsächliche Breite eines Containers, damit Diagramme in echter Größe gezeichnet werden */
+export function useBreite(standard = 640): [React.RefObject<HTMLDivElement | null>, number] {
+  const ref = useRef<HTMLDivElement>(null);
+  const [breite, setBreite] = useState(standard);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver((eintraege) => {
+      const w = Math.round(eintraege[0].contentRect.width);
+      if (w > 0) setBreite(Math.max(280, w));
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  return [ref, breite];
+}
 
 interface Tooltip {
   x: number;
@@ -37,9 +54,8 @@ export function GruppierteBalken({
   referenz?: { wert: number; label: string };
 }) {
   const [tip, setTip] = useState<Tooltip | null>(null);
-  const wrap = useRef<HTMLDivElement>(null);
-  const labelBreite = 150;
-  const breite = 640;
+  const [wrap, breite] = useBreite();
+  const labelBreite = breite < 480 ? 110 : 150;
   const plotBreite = breite - labelBreite - 40;
   const balken = 12;
   const gap = 2;
@@ -73,7 +89,7 @@ export function GruppierteBalken({
           return (
             <g key={z.label}>
               <text x={labelBreite - 10} y={y0 + gruppe / 2} className="chart-label" textAnchor="end" dominantBaseline="middle">
-                {z.label.length > 20 ? z.label.slice(0, 19) + '…' : z.label}
+                {z.label.length > (breite < 480 ? 14 : 20) ? z.label.slice(0, breite < 480 ? 13 : 19) + '…' : z.label}
               </text>
               {z.werte.map((w, s) => {
                 const y = y0 + s * (balken + gap);
@@ -155,8 +171,8 @@ export function VerlaufLinie({
   linie?: boolean;
 }) {
   const [aktiv, setAktiv] = useState<number | null>(null);
-  const breite = 640;
-  const hoehe = 240;
+  const [wrap, breite] = useBreite();
+  const hoehe = breite < 480 ? 200 : 240;
   const links = 36;
   const rechts = 16;
   const oben = 16;
@@ -179,7 +195,7 @@ export function VerlaufLinie({
 
   const a = aktiv !== null ? punkte[aktiv] : null;
   return (
-    <div className="chart">
+    <div className="chart" ref={wrap}>
       <svg
         viewBox={`0 0 ${breite} ${hoehe}`}
         role="img"

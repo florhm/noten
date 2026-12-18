@@ -30,4 +30,13 @@ describe('Import/Export', () => {
     expect(csv).toContain('"Ex ""Lyrik"""');
     expect(csv).toContain('"0,5"');
   });
+  it('CSV entschärft Formeln', () => {
+    const d = standardDaten();
+    d.faecher[0].noten.h1.push({ id: 'z', art: 'klein', punkte: 9, gewicht: 1, titel: '=HYPERLINK("x")', datum: '' });
+    d.faecher[1].name = '+Englisch';
+    d.faecher[1].noten.h1.push({ id: 'w', art: 'schulaufgabe', punkte: 10, gewicht: 1, titel: 'SA', datum: '' });
+    const csv = exportiereCsv(d);
+    expect(csv).toContain(`"'=HYPERLINK(""x"")"`);
+    expect(csv).toContain(`"'+Englisch"`);
+  });
 });
