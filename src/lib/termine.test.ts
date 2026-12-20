@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { beispielDaten, neuesFach, standardDaten } from './defaults';
+import { beispielDaten, neuesFach, standardDaten, typName } from './defaults';
+import { normalisiereDaten } from './storage';
 import {
   anstehend,
   countdownText,
@@ -7,6 +8,7 @@ import {
   istGueltigesDatum,
   lokalesDatum,
   passenderTermin,
+  SEMINAR_ID,
   tageBis,
   terminZiel,
   vergangeneOffene,
@@ -154,5 +156,24 @@ describe('Beispieldaten', () => {
     expect(d.termine.length).toBeGreaterThanOrEqual(3);
     expect(anstehend(d, heute)).toHaveLength(d.termine.length);
     expect(d.termine.every((t) => tageBis(t.datum, heute) > 0)).toBe(true);
+  });
+});
+
+describe('Sonder-Termine (Abiturprüfung, Seminar, Abgabe)', () => {
+  it('werden angezeigt, aber nicht automatisch erledigt und ohne Ziel', () => {
+    const d = standardDaten();
+    const de = d.faecher[0];
+    de.zielPunkte = 10;
+    d.termine = [
+      { id: 'a', fachId: de.id, hj: 'h2', art: 'schulaufgabe', typ: 'abitur', titel: 'Abiturprüfung Deutsch', datum: '2027-05-12' },
+      { id: 's', fachId: SEMINAR_ID, hj: 'h1', art: 'klein', typ: 'seminar', titel: 'Seminararbeit Abgabe', datum: '2027-01-19' },
+    ];
+    const liste = anstehend(d, '2027-01-01');
+    expect(liste.map((x) => x.fach.name)).toEqual(['Seminar', 'Deutsch']);
+    expect(passenderTermin(d.termine, de.id, 'h2', 'schulaufgabe', '2027-06-01')).toBeNull();
+    expect(terminZiel(de, d.termine[0])).toBeNull();
+    expect(typName(d.termine[0], d.einstellungen.leistungsarten)).toBe('Abiturprüfung');
+    // Seminar-Termine überleben Import/Export
+    expect(normalisiereDaten(JSON.parse(JSON.stringify(d))).termine).toHaveLength(2);
   });
 });

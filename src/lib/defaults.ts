@@ -1,4 +1,4 @@
-import { lokalesDatum } from './termine';
+import { lokalesDatum, SONDER_TYPEN } from './termine';
 import type { AppDaten, Einstellungen, Fach, Leistungstyp, Note, Termin } from './types';
 
 export function neueId(): string {
@@ -73,6 +73,7 @@ export function standardDaten(): AppDaten {
 export function typName(n: Pick<Note, 'typ' | 'art'>, arten: Leistungstyp[]): string {
   const t = arten.find((a) => a.id === n.typ);
   if (t) return t.name;
+  if (n.typ && SONDER_TYPEN[n.typ]) return SONDER_TYPEN[n.typ];
   return n.art === 'schulaufgabe' ? 'Schulaufgabe' : 'Kleiner LN';
 }
 

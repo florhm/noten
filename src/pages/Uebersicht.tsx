@@ -26,8 +26,7 @@ import {
   terminZiel,
   vergangeneOffene,
   zielStand,
-  zielText,
-} from '../lib/termine';
+  zielText, SEMINAR_ID } from '../lib/termine';
 import type { TerminInfo } from '../lib/termine';
 import type { AppDaten, Leistungstyp, Termin } from '../lib/types';
 import { HALBJAHR_LABEL, HALBJAHRE } from '../lib/types';
@@ -361,7 +360,13 @@ export function TerminZeile({
         <small>{formatTerminDatum(t.datum)}</small>
       </div>
       <div className="termin-info">
-        <strong>{mitFach ? <a href={`#/fach/${fach.id}/${t.hj}`}>{fach.name}</a> : t.titel || typName(t, arten)}</strong>
+        <strong>
+          {mitFach ? (
+            <a href={fach.id === SEMINAR_ID || t.typ === 'abitur' ? '#/abitur' : `#/fach/${fach.id}/${t.hj}`}>{fach.name}</a>
+          ) : (
+            t.titel || typName(t, arten)
+          )}
+        </strong>
         <span className="termin-meta">
           {mitFach && t.titel && t.titel !== typName(t, arten) ? `${t.titel} · ` : ''}
           {typName(t, arten)} · {HALBJAHR_LABEL[t.hj]}

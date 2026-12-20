@@ -1,5 +1,5 @@
 import { neueId, standardDaten, standardEinstellungen, standardLeistungsarten, typName } from './defaults';
-import { istGueltigesDatum } from './termine';
+import { istGueltigesDatum, SEMINAR_ID } from './termine';
 import type { AppDaten, Einstellungen, Fach, HalbjahrKey, Leistungstyp, Note, Termin } from './types';
 
 export const STORAGE_KEY = 'notenrechner.v1';
@@ -58,7 +58,7 @@ function normFach(x: unknown): Fach | null {
 function normTermin(x: unknown, fachIds: Set<string>): Termin | null {
   if (!x || typeof x !== 'object') return null;
   const t = x as Record<string, unknown>;
-  if (typeof t.fachId !== 'string' || !fachIds.has(t.fachId)) return null;
+  if (typeof t.fachId !== 'string' || (!fachIds.has(t.fachId) && t.fachId !== SEMINAR_ID)) return null;
   if (t.hj !== 'h1' && t.hj !== 'h2') return null;
   if (t.art !== 'schulaufgabe' && t.art !== 'klein') return null;
   if (!istGueltigesDatum(t.datum)) return null;
