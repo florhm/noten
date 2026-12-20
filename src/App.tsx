@@ -108,6 +108,10 @@ export function App() {
       <main className="inhalt">
         <BackupBanner daten={daten} seite={seite} />
         {inhalt}
+        <footer className="haftung">
+          Alle Angaben und Berechnungen ohne Gewähr. Es wird keine Haftung für die Richtigkeit, Vollständigkeit oder Aktualität
+          übernommen. Verbindlich sind allein die Schulordnung (FOBOSO) und die Auskünfte deiner Schule.
+        </footer>
       </main>
       <nav className="nav-bottom" aria-label="Hauptnavigation">
         {NAV.map((n) => (
