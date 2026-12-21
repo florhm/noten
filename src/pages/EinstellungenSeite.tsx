@@ -1,3 +1,4 @@
+import { Icon } from '../components/Icon';
 import { useRef, useState } from 'react';
 import { useToast } from '../components/Toast';
 import { Card, PunkteSelect } from '../components/ui';
@@ -128,7 +129,7 @@ export function EinstellungenSeite({
                   disabled={i === 0}
                   onClick={() => update((d) => d.faecher.splice(i - 1, 0, d.faecher.splice(i, 1)[0]))}
                 >
-                  ↑
+                  <Icon name="hoch" groesse={18} />
                 </button>
                 <button
                   className="btn btn-icon"
@@ -136,14 +137,14 @@ export function EinstellungenSeite({
                   disabled={i === daten.faecher.length - 1}
                   onClick={() => update((d) => d.faecher.splice(i + 1, 0, d.faecher.splice(i, 1)[0]))}
                 >
-                  ↓
+                  <Icon name="runter" groesse={18} />
                 </button>
                 <button
                   className="btn btn-icon btn-gefahr"
                   aria-label={`${f.name} löschen`}
                   onClick={() => loescheFach(f)}
                 >
-                  🗑
+                  <Icon name="loeschen" groesse={18} />
                 </button>
               </div>
             </li>
@@ -208,7 +209,7 @@ export function EinstellungenSeite({
                 disabled={e.leistungsarten.length <= 1}
                 onClick={() => update((d) => d.einstellungen.leistungsarten.splice(i, 1))}
               >
-                🗑
+                <Icon name="loeschen" groesse={18} />
               </button>
             </li>
           ))}

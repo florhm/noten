@@ -15,15 +15,17 @@ import {
   setzeZeitstempel,
   zeigeBackupBanner,
 } from './lib/werkzeuge';
+import { Icon } from './components/Icon';
+import type { IconName } from './components/Icon';
 import type { AppDaten } from './lib/types';
 import './werkzeuge.css';
 
-const NAV = [
-  { pfad: 'uebersicht', label: 'Übersicht', kurz: 'Übersicht', icon: '◫' },
-  { pfad: 'abitur', label: 'Abitur', kurz: 'Abitur', icon: '★' },
-  { pfad: 'statistik', label: 'Statistik', kurz: 'Statistik', icon: '▤' },
-  { pfad: 'werkzeuge', label: 'Werkzeuge', kurz: 'Rechner', icon: '±' },
-  { pfad: 'einstellungen', label: 'Einstellungen', kurz: 'Optionen', icon: '⚙' },
+const NAV: { pfad: string; label: string; kurz: string; icon: IconName }[] = [
+  { pfad: 'uebersicht', label: 'Übersicht', kurz: 'Übersicht', icon: 'uebersicht' },
+  { pfad: 'abitur', label: 'Abitur', kurz: 'Abitur', icon: 'abitur' },
+  { pfad: 'statistik', label: 'Statistik', kurz: 'Statistik', icon: 'statistik' },
+  { pfad: 'werkzeuge', label: 'Werkzeuge', kurz: 'Rechner', icon: 'werkzeuge' },
+  { pfad: 'einstellungen', label: 'Einstellungen', kurz: 'Optionen', icon: 'einstellungen' },
 ];
 
 /** Erinnerung an die JSON-Sicherung (Daten liegen nur im Browser) */
@@ -42,7 +44,7 @@ function BackupBanner({ daten, seite }: { daten: AppDaten; seite: string }) {
   return (
     <div className="backup-banner" role="status">
       <span className="backup-icon" aria-hidden="true">
-        ⛁
+        <Icon name="sichern" />
       </span>
       <p>
         <strong>Sicher deine Noten:</strong> letzte Sicherung {backupText(letzterExport, jetzt)}. Deine Daten liegen nur in diesem Browser.
@@ -75,7 +77,9 @@ export function App() {
   if (seite === 'fach') {
     const fach = daten.faecher.find((f) => f.id === route[1]);
     inhalt = fach ? (
-      <FachSeite daten={daten} fach={fach} update={update} navigate={navigate} hj={route[2] === 'h2' ? 'h2' : 'h1'} />
+      // key: beim Wechsel von Fach oder Halbjahr startet alles frisch – sonst würde eine Note,
+      // die gerade bearbeitet wird, im falschen Halbjahr gespeichert
+      <FachSeite key={`${fach.id}-${route[2] === 'h2' ? 'h2' : 'h1'}`} daten={daten} fach={fach} update={update} navigate={navigate} hj={route[2] === 'h2' ? 'h2' : 'h1'} />
     ) : (
       <Uebersicht daten={daten} navigate={navigate} setDaten={setDaten} />
     );
@@ -117,7 +121,7 @@ export function App() {
         {NAV.map((n) => (
           <a key={n.pfad} href={`#/${n.pfad}`} className={aktiv === n.pfad ? 'aktiv' : ''} aria-current={aktiv === n.pfad ? 'page' : undefined}>
             <span className="nav-icon" aria-hidden="true">
-              {n.icon}
+              <Icon name={n.icon} groesse={22} />
             </span>
             <span className="nav-label">{n.kurz}</span>
           </a>

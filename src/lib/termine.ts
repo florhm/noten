@@ -1,6 +1,6 @@
 import { fachZiel, halbjahrErgebnis } from './calc';
 import type { FachZiel } from './calc';
-import type { AppDaten, Fach, HalbjahrKey, LeistungsArt, Termin } from './types';
+import type { AppDaten, Fach, HalbjahrKey, LeistungsArt, Termin, Leistungstyp } from './types';
 import { HALBJAHRE } from './types';
 
 const DATUM_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
@@ -117,7 +117,7 @@ export function vergangeneOffene(daten: AppDaten, heute: string): TerminInfo[] {
 }
 
 /**
- * Ältester Termin (Datum ≤ heute) zu Fach, Halbjahr und Art – wird beim Eintragen einer Note
+ * Ältester Termin (Datum ≤ heute) zu Fach, Halbjahr und Leistungsart – wird beim Eintragen einer Note
  * automatisch als erledigt entfernt.
  */
 export function passenderTermin(
@@ -126,17 +126,19 @@ export function passenderTermin(
   hj: HalbjahrKey,
   art: LeistungsArt,
   heute: string,
+  typ?: string,
 ): Termin | null {
   const kandidaten = termine
-    .filter((t) => t.fachId === fachId && t.hj === hj && t.art === art && !istSonderTermin(t) && tageBis(t.datum, heute) <= 0)
+    .filter((t) => t.fachId === fachId && t.hj === hj && t.art === art && (!typ || !t.typ || t.typ === typ) && !istSonderTermin(t) && tageBis(t.datum, heute) <= 0)
     .sort((a, b) => a.datum.localeCompare(b.datum));
   return kandidaten[0] ?? null;
 }
 
 /** Was brauche ich in diesem Termin für mein Fachziel? null, wenn kein Ziel gesetzt oder Ergebnis festgesetzt ist. */
-export function terminZiel(fach: Fach, termin: Termin): (FachZiel & { ziel: number }) | null {
+export function terminZiel(fach: Fach, termin: Termin, arten: Leistungstyp[] = []): (FachZiel & { ziel: number }) | null {
   if (istSonderTermin(termin) || fach.zielPunkte === null || fach.hjFest[termin.hj] !== null) return null;
-  return { ...fachZiel(fach.noten[termin.hj], fach.zielPunkte, termin.art, 1), ziel: fach.zielPunkte };
+  const gewicht = arten.find((a) => a.id === termin.typ)?.gewicht ?? 1;
+  return { ...fachZiel(fach.noten[termin.hj], fach.zielPunkte, termin.art, gewicht), ziel: fach.zielPunkte };
 }
 
 export interface ZielStand {

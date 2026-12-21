@@ -1,3 +1,4 @@
+import { typName } from '../lib/defaults';
 import { useState } from 'react';
 import { GruppierteBalken, VerlaufLinie } from '../components/charts';
 import type { VerlaufPunkt } from '../components/charts';
@@ -68,7 +69,7 @@ export function StatistikSeite({ daten }: { daten: AppDaten; navigate: (p: strin
       [...f.noten.h1, ...f.noten.h2].map((n) => ({
         datum: n.datum,
         punkte: n.punkte,
-        titel: fachId === 'alle' ? `${f.name}: ${n.titel || (n.art === 'schulaufgabe' ? 'Schulaufgabe' : 'Kleiner LN')}` : n.titel,
+        titel: `${fachId === 'alle' ? `${f.name}: ` : ''}${n.titel || typName(n, daten.einstellungen.leistungsarten)}`,
         schulaufgabe: n.art === 'schulaufgabe',
       })),
     )
@@ -100,7 +101,7 @@ export function StatistikSeite({ daten }: { daten: AppDaten; navigate: (p: strin
           </div>
         </div>
         <div className="stat">
-          <div className="stat-label">Schulaufgaben vs. kleine LN</div>
+          <div className="stat-label">Schulaufgaben / andere Noten</div>
           <div className="stat-wert stat-vergleich">
             {formatExakt(sk.sa)} <span className="muted">/</span> {formatExakt(sk.klein)}
           </div>
@@ -284,7 +285,12 @@ export function StatistikSeite({ daten }: { daten: AppDaten; navigate: (p: strin
             </select>
           </label>
           <span className="muted legende-formen">
-            <i className="form-quadrat" /> Schulaufgabe <i className="form-kreis" /> Kleiner LN
+            <span>
+              <i className="form-quadrat" /> Schulaufgabe
+            </span>
+            <span>
+              <i className="form-kreis" /> Ex, Kurzarbeit, mündlich
+            </span>
           </span>
         </div>
         {verlauf.length === 0 ? (

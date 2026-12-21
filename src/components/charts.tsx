@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
+import { formatExakt } from '../lib/calc';
 
 /**
  * Leichtgewichtige SVG-Diagramme (ohne Bibliothek).
@@ -61,7 +62,7 @@ export function GruppierteBalken({
   const gap = 2;
   const gruppe = serien.length * balken + (serien.length - 1) * gap;
   const zeilenHoehe = gruppe + 16;
-  const oben = 8;
+  const oben = 22;
   const hoehe = oben + zeilen.length * zeilenHoehe + 28;
   const x = (p: number) => labelBreite + (p / 15) * plotBreite;
   const ticks = [0, 3, 6, 9, 12, 15];
@@ -141,7 +142,7 @@ export function GruppierteBalken({
         {referenz && (
           <g>
             <line x1={x(referenz.wert)} x2={x(referenz.wert)} y1={oben} y2={hoehe - 24} className="chart-ref" />
-            <text x={x(referenz.wert) + 4} y={oben + 2} className="chart-ref-label" dominantBaseline="hanging">
+            <text x={x(referenz.wert) + 4} y={oben - 8} className="chart-ref-label">
               {referenz.label} ({referenz.wert})
             </text>
           </g>
@@ -219,7 +220,7 @@ export function VerlaufLinie({
           <g>
             <line x1={links} x2={breite - rechts} y1={y(referenz.wert)} y2={y(referenz.wert)} className="chart-ref" />
             <text x={links + 6} y={y(referenz.wert) - 6} className="chart-ref-label" textAnchor="start">
-              {referenz.label} {referenz.wert}
+              {referenz.label} {formatExakt(referenz.wert, Number.isInteger(referenz.wert) ? 0 : 2)}
             </text>
           </g>
         )}
@@ -266,7 +267,7 @@ export function VerlaufLinie({
             {a.punkte} Punkte
           </strong>
           <br />
-          {a.titel || (a.schulaufgabe ? 'Schulaufgabe' : 'Kleiner LN')}
+          {a.titel || (a.schulaufgabe ? 'Schulaufgabe' : 'Note')}
           {a.datum && <> · {fmt(a.datum)}</>}
         </div>
       )}
