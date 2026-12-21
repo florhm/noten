@@ -1,3 +1,4 @@
+import { Icon } from '../components/Icon';
 import { useState } from 'react';
 import { Card, PunkteChip, PunkteSelect, StatusBadge } from '../components/ui';
 import { AbiSkala, SegmentBalken, XYLinie } from '../components/visuals';
@@ -52,7 +53,7 @@ export function AbiturSeite({ daten, update }: { daten: AppDaten; update: Update
       <div className="seitenkopf-zeile">
         <h1>Abitur</h1>
         <a className="btn btn-sekundaer btn-klein" href="#/druck">
-          ⎙ Zeugnisansicht
+          <Icon name="drucken" groesse={16} /> Zeugnisansicht
         </a>
       </div>
       <div className="hero-grid">
@@ -122,6 +123,7 @@ export function AbiturSeite({ daten, update }: { daten: AppDaten; update: Update
               yTicks={[1, 2, 3, 4, 5].filter((t) => t <= Math.max(4.5, ...szenario.map((p) => p.y)))}
               formatY={(v) => formatNote(v)}
               formatX={(v) => `${v} P`}
+              beschriftungRechts
               referenzen={[
                 { y: ziel, label: `Ziel ${formatNote(ziel)}` },
                 { y: 4, label: 'Bestehensgrenze 4,0' },
@@ -190,6 +192,10 @@ export function AbiturSeite({ daten, update }: { daten: AppDaten; update: Update
                 <li key={f.id}>
                   <span className="pruef-name">
                     {f.name} <small className="muted">×{formatPunkte(e.pruefungsFaktor)}</small>
+                    <label className="check pruef-art">
+                      <input type="checkbox" checked={f.muendlichePruefung} onChange={(ev) => setze((x) => (x.muendlichePruefung = ev.target.checked))} />
+                      mit mündlicher
+                    </label>
                     {erg !== null && f.muendlichePruefung && (
                       <small className="pruef-erg">
                         → {erg} Punkte
@@ -206,13 +212,9 @@ export function AbiturSeite({ daten, update }: { daten: AppDaten; update: Update
                       <PunkteSelect leer="offen" value={f.pruefungMuendlich} onChange={(v) => setze((x) => (x.pruefungMuendlich = v))} />
                     </label>
                   )}
-                  <label className="feld">
+                  <label className="feld pruef-erwartet">
                     <span>Erwartet</span>
                     <PunkteSelect leer="–" value={f.pruefungErwartet} onChange={(v) => setze((x) => (x.pruefungErwartet = v))} />
-                  </label>
-                  <label className="check pruef-art">
-                    <input type="checkbox" checked={f.muendlichePruefung} onChange={(ev) => setze((x) => (x.muendlichePruefung = ev.target.checked))} />
-                    mit mündlicher Prüfung
                   </label>
                 </li>
               );
@@ -229,7 +231,7 @@ export function AbiturSeite({ daten, update }: { daten: AppDaten; update: Update
                 onChange={(v) => update((d) => (d.einstellungen.seminar.fest = v))}
               />
             </label>
-            <a className="klein-text" href="#/einstellungen">
+            <a className="pruef-link" href="#/einstellungen">
               Teilleistungen eintragen
             </a>
           </li>

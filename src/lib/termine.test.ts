@@ -115,6 +115,31 @@ describe('passenderTermin', () => {
   });
 });
 
+describe('Leistungsart bei Terminen', () => {
+  const arten = [
+    { id: 'kurzarbeit', name: 'Kurzarbeit', art: 'klein' as const, gewicht: 2 },
+    { id: 'muendlich', name: 'Mündlich', art: 'klein' as const, gewicht: 1 },
+  ];
+  it('terminZiel rechnet eine Kurzarbeit mit ihrem doppelten Gewicht', () => {
+    const f = neuesFach('Mathe', { zielPunkte: 11 });
+    f.noten.h1 = [note('klein', 9)];
+    const t: Termin = { id: 't', fachId: f.id, hj: 'h1', art: 'klein', typ: 'kurzarbeit', titel: '', datum: '2027-01-01' };
+    // (9 + 2x) / 3 ≥ 10,5 → x ≥ 11,25 → 12; mündlich: (9 + x) / 2 ≥ 10,5 → 12
+    expect(terminZiel(f, t, arten)?.benoetigt).toBe(12);
+    f.noten.h1 = [note('klein', 5)];
+    // (5 + 2x) / 3 ≥ 10,5 → 13,25 → 14; mündlich bräuchte 16 → nicht möglich
+    expect(terminZiel(f, t, arten)?.benoetigt).toBe(14);
+    expect(terminZiel(f, { ...t, typ: 'muendlich' }, arten)?.status).toBe('unmoeglich');
+  });
+  it('eine mündliche Note hakt keine Kurzarbeit ab', () => {
+    const t: Termin = { id: 'ka', fachId: 'f', hj: 'h1', art: 'klein', typ: 'kurzarbeit', titel: '', datum: '2026-12-01' };
+    expect(passenderTermin([t], 'f', 'h1', 'klein', '2026-12-18', 'muendlich')).toBeNull();
+    expect(passenderTermin([t], 'f', 'h1', 'klein', '2026-12-18', 'kurzarbeit')?.id).toBe('ka');
+    // ältere Termine ohne Leistungsart passen weiterhin
+    expect(passenderTermin([{ ...t, typ: undefined }], 'f', 'h1', 'klein', '2026-12-18', 'muendlich')?.id).toBe('ka');
+  });
+});
+
 describe('Fachziel', () => {
   it('terminZiel berechnet die nötigen Punkte für das Ziel', () => {
     const f = neuesFach('Mathe', { zielPunkte: 10 });

@@ -1,3 +1,4 @@
+import { Icon } from '../components/Icon';
 import { useState } from 'react';
 import { Card, PunkteChip, PunkteSelect } from '../components/ui';
 import { berechneAbi, formatNote, formatPunkte, halbjahrAusNoten, punkteZuNote } from '../lib/calc';
@@ -33,7 +34,7 @@ export function WerkzeugeSeite({ daten }: { daten: AppDaten }) {
       <div className="seitenkopf-zeile">
         <h1>Werkzeuge</h1>
         <a className="btn btn-sekundaer btn-klein" href="#/druck">
-          ⎙ Zeugnisansicht
+          <Icon name="drucken" groesse={16} /> Zeugnisansicht
         </a>
       </div>
       <p className="muted werkzeug-intro">Kleine Rechner für zwischendurch. Nichts hiervon verändert deine gespeicherten Noten.</p>

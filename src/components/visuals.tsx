@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { ReactNode } from 'react';
-import { formatNote, formatPunkte, punkteZuNote, formatExakt } from '../lib/calc';
+import { formatNote, formatPunkte } from '../lib/calc';
 import { useBreite } from './charts';
 
 export function stufe(p: number): 'gut' | 'mittel' | 'knapp' | 'schlecht' {
@@ -8,24 +8,28 @@ export function stufe(p: number): 'gut' | 'mittel' | 'knapp' | 'schlecht' {
 }
 
 /* ------------------------------------------------------------------ */
-/** Notenskala 1,0 – 5,0 mit Markierung der aktuellen Note und optionalem Ziel */
+/** Notenskala 1,0 – 5,0 als Lineal: Strich je Zehntelnote, Markierung der aktuellen Note, optionales Ziel */
 export function AbiSkala({ note, ziel, hell }: { note: number | null; ziel?: number; hell?: boolean }) {
-  const min = 1;
-  const max = 5;
-  const pos = (n: number) => `${((Math.min(max, Math.max(min, n)) - min) / (max - min)) * 100}%`;
+  const pos = (n: number) => `${((Math.min(5, Math.max(1, n)) - 1) / 4) * 100}%`;
   return (
-    <div className={`skala ${hell ? 'skala-hell' : ''}`} aria-hidden="true">
-      <div className="skala-bahn">
-        <div className="skala-bestanden" style={{ width: pos(4) }} />
-        <div className="skala-durchgefallen" style={{ left: pos(4) }} />
+    <div className={`lineal ${hell ? 'lineal-hell' : ''}`} aria-hidden="true">
+      <div className="lineal-bahn">
+        {Array.from({ length: 41 }, (_, i) => (
+          <i
+            key={i}
+            className={`${i % 10 === 0 ? 'gross' : i % 5 === 0 ? 'halb' : ''} ${i > 30 ? 'durchgefallen' : ''}`}
+            style={{ left: pos(1 + i / 10) }}
+          />
+        ))}
+        {note !== null && <div className="lineal-strecke" style={{ left: pos(note), right: `calc(100% - ${pos(4)})` }} />}
         {ziel !== undefined && (
-          <div className="skala-ziel" style={{ left: pos(ziel) }} title={`Ziel ${formatNote(ziel)}`}>
+          <div className="lineal-ziel" style={{ left: pos(ziel) }}>
             <span>Ziel {formatNote(ziel)}</span>
           </div>
         )}
-        {note !== null && <div className="skala-marker" style={{ left: pos(note) }} />}
+        {note !== null && <div className="lineal-marker" style={{ left: pos(note) }} />}
       </div>
-      <div className="skala-ticks">
+      <div className="lineal-zahlen">
         {[1, 2, 3, 4, 5].map((t) => (
           <span key={t} style={{ left: pos(t) }}>
             {t},0
@@ -33,6 +37,30 @@ export function AbiSkala({ note, ziel, hell }: { note: number | null; ziel?: num
         ))}
       </div>
     </div>
+  );
+}
+
+/** Punkteleiter: 15 Stufen, gefüllt bis zur erreichten Punktzahl */
+export function Leiter({
+  punkte,
+  ziel,
+  prognose,
+  gestrichen,
+  gross,
+}: {
+  punkte: number | null;
+  ziel?: number | null;
+  prognose?: boolean;
+  gestrichen?: boolean;
+  gross?: boolean;
+}) {
+  const klasse = punkte === null ? '' : `stufe-${stufe(punkte)}`;
+  return (
+    <span className={`leiter ${klasse} ${prognose ? 'leiter-prognose' : ''} ${gestrichen ? 'leiter-gestrichen' : ''} ${gross ? 'leiter-gross' : ''}`} aria-hidden="true">
+      {Array.from({ length: 15 }, (_, i) => (
+        <i key={i} className={`${punkte !== null && i < punkte ? 'voll' : ''} ${ziel === i + 1 ? 'ziel' : ''}`} />
+      ))}
+    </span>
   );
 }
 
@@ -197,6 +225,7 @@ export function XYLinie({
   formatX = String,
   formatY = String,
   referenzen = [],
+  beschriftungRechts,
   ariaLabel,
   hoehe = 240,
 }: {
@@ -211,6 +240,8 @@ export function XYLinie({
   formatX?: (x: number) => string;
   formatY?: (y: number) => string;
   referenzen?: { y: number; label: string }[];
+  /** Referenzlinien rechts beschriften, wenn die Kurve links verläuft */
+  beschriftungRechts?: boolean;
   ariaLabel: string;
   hoehe?: number;
 }) {
@@ -266,7 +297,7 @@ export function XYLinie({
         {referenzen.map((ref) => (
           <g key={ref.label}>
             <line x1={l} x2={breite - r} y1={y(ref.y)} y2={y(ref.y)} className="chart-ref" />
-            <text x={l + 6} y={y(ref.y) - 6} className="chart-ref-label">
+            <text x={beschriftungRechts ? breite - r : l + 6} y={y(ref.y) - 6} className="chart-ref-label" textAnchor={beschriftungRechts ? 'end' : 'start'}>
               {ref.label}
             </text>
           </g>
@@ -366,14 +397,3 @@ export function Hantel({ zeilen, labelA, labelB }: { zeilen: HantelZeile[]; labe
   );
 }
 
-/* ------------------------------------------------------------------ */
-/** Kompakte Punktzahl mit Note darunter */
-export function PunkteGross({ punkte, unter, exakt }: { punkte: number | null; unter?: string; exakt?: number | null }) {
-  return (
-    <div className={`punkte-gross ${punkte === null ? '' : `chip-${stufe(punkte)}`}`}>
-      <span>{punkte ?? '–'}</span>
-      {exakt !== null && exakt !== undefined && <em title="ungerundet">{formatExakt(exakt)}</em>}
-      <small>{unter ?? (punkte === null ? 'offen' : `Note ${punkteZuNote(punkte)}`)}</small>
-    </div>
-  );
-}

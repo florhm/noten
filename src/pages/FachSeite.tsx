@@ -1,8 +1,9 @@
 import { useState } from 'react';
+import { Icon } from '../components/Icon';
 import { VerlaufLinie } from '../components/charts';
 import { useToast } from '../components/Toast';
 import { Card, PunkteChip, PunkteSelect } from '../components/ui';
-import { ErgebnisStreifen, SegmentBalken } from '../components/visuals';
+import { ErgebnisStreifen, Leiter, SegmentBalken } from '../components/visuals';
 import { anteile, fachSzenario } from '../lib/stats';
 import {
   berechneAbi,
@@ -11,14 +12,14 @@ import {
   formatExakt,
   formatPunkte,
   punkteZuNoteDezimal,
-  gesamtergebnis,
+  gesamtergebnisAnzeige,
   halbjahrErgebnis,
   pruefungsErgebnis,
   punkteZuNote,
 } from '../lib/calc';
 import { neueId, typName } from '../lib/defaults';
 import { istGueltigesDatum, lokalesDatum, passenderTermin, tageBis, zielText } from '../lib/termine';
-import type { AppDaten, Fach, HalbjahrKey, LeistungsArt, Leistungstyp, Note, Termin } from '../lib/types';
+import type { AppDaten, Fach, HalbjahrKey, Leistungstyp, Note, Termin } from '../lib/types';
 import { HALBJAHR_LABEL, HALBJAHRE } from '../lib/types';
 import type { Updater } from '../store';
 import { TerminZeile } from './Uebersicht';
@@ -42,7 +43,7 @@ interface Props {
 export function FachSeite({ daten, fach, update, navigate, hj }: Props) {
   const ergebnis = halbjahrErgebnis(fach, hj);
   const gestr = gestrichenProFach(berechneAbi(daten).einbringung).get(fach.id);
-  const ge = gesamtergebnis(fach, gestr);
+  const ge = gesamtergebnisAnzeige(fach, gestr);
   const arten = daten.einstellungen.leistungsarten;
   const noten = [...fach.noten[hj]].sort((a, b) => (a.datum || '').localeCompare(b.datum || ''));
 
@@ -99,13 +100,13 @@ export function FachSeite({ daten, fach, update, navigate, hj }: Props) {
   };
 
   /** Fälliger Termin, zu dem die neue Note wahrscheinlich gehört */
-  const faellig = (art: LeistungsArt) => passenderTermin(daten.termine, fach.id, hj, art, heute());
+  const faellig = (typ: Pick<Note, 'art' | 'typ'>) => passenderTermin(daten.termine, fach.id, hj, typ.art, heute(), typ.typ);
 
   return (
     <div className="stack">
       <div className="seitenkopf">
         <button className="btn btn-text" onClick={() => navigate('/uebersicht')}>
-          ← Übersicht
+          <Icon name="zurueck" groesse={16} /> Übersicht
         </button>
         <h1>{fach.name}</h1>
         <div className="tags">
@@ -139,6 +140,7 @@ export function FachSeite({ daten, fach, update, navigate, hj }: Props) {
             {ergebnis.punkte ?? '–'}
             {ergebnis.punkte !== null && <span className="hero-einheit"> Punkte · Note {punkteZuNote(ergebnis.punkte)}</span>}
           </div>
+          <Leiter punkte={ergebnis.punkte} ziel={fach.zielPunkte} gross />
           {ergebnis.roh !== null && !ergebnis.fest && (
             <div className="hero-genau">
               genau <strong>{formatExakt(ergebnis.roh)} Punkte</strong> · Note ≈ <strong>{formatExakt(punkteZuNoteDezimal(ergebnis.roh))}</strong>
@@ -175,6 +177,73 @@ export function FachSeite({ daten, fach, update, navigate, hj }: Props) {
         <Zielrechner key={`${fach.id}-${fach.zielPunkte}`} noten={fach.noten[hj]} start={fach.zielPunkte} arten={arten} />
       </div>
 
+      <Card titel={`Noten ${HALBJAHR_LABEL[hj]}`}>
+        {noten.length === 0 ? (
+          <p className="muted">Noch keine Noten. Füge unten deine erste hinzu.</p>
+        ) : (
+          <ul className="noten-liste">
+            {noten.map((n) => (
+              <li key={n.id} className={bearbeite?.id === n.id ? 'bearbeitet' : ''}>
+                <PunkteChip punkte={n.punkte} />
+                <div className="noten-info">
+                  <strong>{n.titel || typName(n, arten)}</strong>
+                  <span className="muted">
+                    {typName(n, arten)}
+                    {n.art === 'klein' && ` · ${formatPunkte(n.gewicht)}-fach`}
+                    {n.datum && ` · ${formatDatum(n.datum)}`}
+                  </span>
+                </div>
+                <div className="noten-aktionen">
+                  <button className="btn btn-icon" aria-label={`${n.titel || 'Note'} bearbeiten`} onClick={() => setBearbeite(n)}>
+                    <Icon name="bearbeiten" groesse={18} />
+                  </button>
+                  <button
+                    className="btn btn-icon btn-gefahr"
+                    aria-label={`${n.titel || 'Note'} löschen`}
+                    onClick={() => loescheNote(n)}
+                  >
+                    <Icon name="loeschen" groesse={18} />
+                  </button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+        <NotenFormular
+          key={bearbeite?.id ?? `neu-${formularNr}`}
+          start={bearbeite}
+          arten={arten}
+          vorschlag={(typ) => {
+            const t = faellig({ art: typ.art, typ: typ.id });
+            return t?.titel || undefined;
+          }}
+          onAbbrechen={() => setBearbeite(null)}
+          onSpeichern={(n) => {
+            const neu = !fach.noten[hj].some((x) => x.id === n.id);
+            const erledigt = neu ? faellig(n) : null;
+            const ti = erledigt ? daten.termine.findIndex((x) => x.id === erledigt.id) : -1;
+            update((d) => {
+              const f = d.faecher.find((x) => x.id === fach.id);
+              if (!f) return;
+              const i = f.noten[hj].findIndex((x) => x.id === n.id);
+              if (i >= 0) f.noten[hj][i] = n;
+              else f.noten[hj].push(n);
+              if (erledigt) d.termine = d.termine.filter((x) => x.id !== erledigt.id);
+            });
+            if (erledigt) {
+              toast(`Note gespeichert · Termin „${erledigt.titel || typName(erledigt, arten)}“ als erledigt entfernt`, {
+                rueckgaengig: () =>
+                  update((d) => {
+                    if (!d.termine.some((x) => x.id === erledigt.id)) d.termine.splice(Math.min(ti, d.termine.length), 0, erledigt);
+                  }),
+              });
+            }
+            setBearbeite(null);
+            setFormularNr((x) => x + 1);
+          }}
+        />
+      </Card>
+
       {fach.noten[hj].length > 0 && (
         <Card titel="So setzt sich das Ergebnis zusammen">
           <SegmentBalken
@@ -204,73 +273,6 @@ export function FachSeite({ daten, fach, update, navigate, hj }: Props) {
         </Card>
       )}
 
-      <Card titel={`Noten ${HALBJAHR_LABEL[hj]}`}>
-        {noten.length === 0 ? (
-          <p className="muted">Noch keine Noten. Füge unten deine erste hinzu.</p>
-        ) : (
-          <ul className="noten-liste">
-            {noten.map((n) => (
-              <li key={n.id} className={bearbeite?.id === n.id ? 'bearbeitet' : ''}>
-                <PunkteChip punkte={n.punkte} />
-                <div className="noten-info">
-                  <strong>{n.titel || typName(n, arten)}</strong>
-                  <span className="muted">
-                    {typName(n, arten)}
-                    {n.art === 'klein' && ` · ${formatPunkte(n.gewicht)}-fach`}
-                    {n.datum && ` · ${formatDatum(n.datum)}`}
-                  </span>
-                </div>
-                <div className="noten-aktionen">
-                  <button className="btn btn-icon" aria-label={`${n.titel || 'Note'} bearbeiten`} onClick={() => setBearbeite(n)}>
-                    ✎
-                  </button>
-                  <button
-                    className="btn btn-icon btn-gefahr"
-                    aria-label={`${n.titel || 'Note'} löschen`}
-                    onClick={() => loescheNote(n)}
-                  >
-                    🗑
-                  </button>
-                </div>
-              </li>
-            ))}
-          </ul>
-        )}
-        <NotenFormular
-          key={bearbeite?.id ?? `neu-${formularNr}`}
-          start={bearbeite}
-          arten={arten}
-          vorschlag={(art) => {
-            const t = faellig(art);
-            return t?.titel || undefined;
-          }}
-          onAbbrechen={() => setBearbeite(null)}
-          onSpeichern={(n) => {
-            const neu = !fach.noten[hj].some((x) => x.id === n.id);
-            const erledigt = neu ? faellig(n.art) : null;
-            const ti = erledigt ? daten.termine.findIndex((x) => x.id === erledigt.id) : -1;
-            update((d) => {
-              const f = d.faecher.find((x) => x.id === fach.id);
-              if (!f) return;
-              const i = f.noten[hj].findIndex((x) => x.id === n.id);
-              if (i >= 0) f.noten[hj][i] = n;
-              else f.noten[hj].push(n);
-              if (erledigt) d.termine = d.termine.filter((x) => x.id !== erledigt.id);
-            });
-            if (erledigt) {
-              toast(`Note gespeichert · Termin „${erledigt.titel || typName(erledigt, arten)}“ als erledigt entfernt`, {
-                rueckgaengig: () =>
-                  update((d) => {
-                    if (!d.termine.some((x) => x.id === erledigt.id)) d.termine.splice(Math.min(ti, d.termine.length), 0, erledigt);
-                  }),
-              });
-            }
-            setBearbeite(null);
-            setFormularNr((x) => x + 1);
-          }}
-        />
-      </Card>
-
       <Card titel="Termine">
         {termine.length === 0 ? (
           <p className="muted">Keine angekündigten Leistungen. Trag deine nächste Schulaufgabe oder Ex ein, dann erscheint sie mit Countdown in der Übersicht.</p>
@@ -286,7 +288,7 @@ export function FachSeite({ daten, fach, update, navigate, hj }: Props) {
                     </a>
                   )}
                   <button className="btn btn-icon btn-gefahr" aria-label={`Termin ${t.titel || typName(t, arten)} löschen`} onClick={() => entferneTermin(t)}>
-                    🗑
+                    <Icon name="loeschen" groesse={18} />
                   </button>
                 </TerminZeile>
               );
@@ -402,7 +404,7 @@ function NotenFormular({
   start: Note | null;
   arten: Leistungstyp[];
   /** Titelvorschlag aus einem fälligen Termin */
-  vorschlag: (art: LeistungsArt) => string | undefined;
+  vorschlag: (typ: Leistungstyp) => string | undefined;
   onSpeichern: (n: Note) => void;
   onAbbrechen: () => void;
 }) {
@@ -412,7 +414,7 @@ function NotenFormular({
   const [gewicht, setGewicht] = useState<number>(start?.gewicht ?? typ.gewicht);
   const [titel, setTitel] = useState(start?.titel ?? '');
   const [datum, setDatum] = useState(start?.datum ?? heute());
-  const titelVorschlag = start ? undefined : vorschlag(art);
+  const titelVorschlag = start ? undefined : vorschlag(typ);
   const gewichte = [0.5, 1, 1.5, 2, 3];
 
   return (

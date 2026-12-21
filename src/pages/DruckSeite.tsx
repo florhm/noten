@@ -1,3 +1,4 @@
+import { Icon } from '../components/Icon';
 import { StatusBadge } from '../components/ui';
 import {
   aktiveFaecher,
@@ -5,7 +6,7 @@ import {
   bestehensChecks,
   formatNote,
   formatPunkte,
-  gesamtergebnis,
+  gesamtergebnisAnzeige,
   gestrichenProFach,
   halbjahrErgebnis,
   istPflicht,
@@ -32,7 +33,7 @@ export function DruckSeite({ daten }: { daten: AppDaten }) {
           ← Abitur
         </a>
         <button className="btn btn-primaer" onClick={() => window.print()}>
-          ⎙ Drucken / als PDF speichern
+          <Icon name="drucken" groesse={16} /> Drucken / als PDF speichern
         </button>
       </div>
 
@@ -76,7 +77,7 @@ export function DruckSeite({ daten }: { daten: AppDaten }) {
             <tbody>
               {faecher.map((f) => {
                 const pw = pruefungsWert(f);
-                const ge = gesamtergebnis(f, gestr.get(f.id));
+                const ge = gesamtergebnisAnzeige(f, gestr.get(f.id));
                 return (
                   <tr key={f.id}>
                     <th scope="row">

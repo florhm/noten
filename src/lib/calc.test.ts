@@ -9,6 +9,7 @@ import {
   formatExakt,
   punkteZuNoteDezimal,
   gesamtergebnis,
+  gesamtergebnisAnzeige,
   halbjahrAusNoten,
   minPunktsummeFuerNote,
   noteAusPunkten,
@@ -339,5 +340,16 @@ describe('Kommazahlen', () => {
     expect(formatExakt(10.5)).toBe('10,50');
     expect(formatExakt(2.1149, 3)).toBe('2,115');
     expect(formatExakt(null)).toBe('–');
+  });
+});
+
+describe('gesamtergebnisAnzeige', () => {
+  it('zeigt den Stand, auch wenn das einzige Halbjahr vorläufig gestrichen ist', () => {
+    const f = fachMit('Deutsch', 7, null);
+    expect(gesamtergebnis(f, new Set(['h1'])).punkte).toBeNull();
+    expect(gesamtergebnisAnzeige(f, new Set(['h1'])).punkte).toBe(7);
+  });
+  it('lässt ein gestrichenes Halbjahr weg, sobald es ein anderes Ergebnis gibt', () => {
+    expect(gesamtergebnisAnzeige(fachMit('Deutsch', 7, 11), new Set(['h1'])).punkte).toBe(11);
   });
 });

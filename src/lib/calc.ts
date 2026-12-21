@@ -172,6 +172,15 @@ export function gesamtergebnis(fach: Fach, gestrichen: ReadonlySet<HalbjahrKey> 
   return { roh, punkte: rundePunkte(roh) };
 }
 
+/**
+ * Gesamtergebnis für die Anzeige: Ist das bisher einzige Ergebnis eines Fachs vorläufig gestrichen,
+ * zeigt es trotzdem den aktuellen Stand statt „offen“ (höchstens ein Halbjahr kann wegfallen).
+ */
+export function gesamtergebnisAnzeige(fach: Fach, gestrichen?: ReadonlySet<HalbjahrKey>) {
+  const g = gesamtergebnis(fach, gestrichen);
+  return g.punkte === null ? gesamtergebnis(fach) : g;
+}
+
 export interface Slot {
   fachId: string;
   fachName: string;
